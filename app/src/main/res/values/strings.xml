@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoneyTrack</string>
+    <string name="nav_dashboard">Inicio</string>
+    <string name="nav_transactions">Movimientos</string>
+    <string name="nav_budgets">Presupuestos</string>
+    <string name="nav_statistics">Estadísticas</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_categories">Categorías</string>
+</resources>

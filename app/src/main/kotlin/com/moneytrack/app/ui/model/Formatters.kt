@@ -1,0 +1,91 @@
+package com.moneytrack.app.ui.model
+
+import com.moneytrack.app.domain.model.CurrencyCode
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+object Formatters {
+    private val spanishLocale: Locale = Locale.Builder()
+        .setLanguage("es")
+        .setRegion("CO")
+        .build()
+
+    private val shortDateFormatter = DateTimeFormatter.ofPattern("dd MMM", spanishLocale)
+    private val fullDateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", spanishLocale)
+    private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", spanishLocale)
+
+    fun formatCurrency(
+        amount: Double,
+        currency: CurrencyCode,
+        showPositiveSign: Boolean = false
+    ): String {
+        val formatter = when (currency) {
+            CurrencyCode.COP -> NumberFormat.getNumberInstance(spanishLocale).apply {
+                maximumFractionDigits = 0
+                minimumFractionDigits = 0
+            }
+            CurrencyCode.USD -> NumberFormat.getNumberInstance(Locale.US).apply {
+                maximumFractionDigits = 2
+                minimumFractionDigits = 2
+            }
+            CurrencyCode.EUR -> NumberFormat.getNumberInstance(Locale.GERMANY).apply {
+                maximumFractionDigits = 2
+                minimumFractionDigits = 2
+            }
+        }
+        val formattedNumber = formatter.format(abs(amount))
+        val prefix = when {
+            amount < 0 -> "-"
+            showPositiveSign && amount > 0 -> "+"
+            else -> ""
+        }
+        return "$prefix${currency.symbol}$formattedNumber"
+    }
+
+    fun formatCompactCurrency(value: Double, currency: CurrencyCode): String {
+        val absValue = abs(value)
+        val sign = if (value < 0) "-" else ""
+        return when {
+            absValue >= 1_000_000 -> {
+                val millions = absValue / 1_000_000.0
+                val text = if (millions % 1.0 == 0.0) "${millions.toInt()}M" else String.format(Locale.US, "%.1fM", millions)
+                "$sign${currency.symbol}$text"
+            }
+            absValue >= 1_000 -> {
+                val thousands = (absValue / 1_000.0).toInt()
+                "$sign${currency.symbol}${thousands}k"
+            }
+            else -> "$sign${currency.symbol}${absValue.toInt()}"
+        }
+    }
+
+    fun formatShortDate(millis: Long): String {
+        val date = millisToLocalDate(millis)
+        return date.format(shortDateFormatter)
+    }
+
+    fun formatFullDate(millis: Long): String {
+        val date = millisToLocalDate(millis)
+        return date.format(fullDateFormatter)
+    }
+
+    fun formatMonthYear(month: Int, year: Int): String {
+        val date = LocalDate.of(year, month, 1)
+        return date.format(monthYearFormatter).replaceFirstChar { it.titlecase(spanishLocale) }
+    }
+
+    fun millisToLocalDate(millis: Long): LocalDate {
+        return Instant.ofEpochMilli(millis)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+    }
+
+    fun localDateToMillis(date: LocalDate): Long {
+        return date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+}

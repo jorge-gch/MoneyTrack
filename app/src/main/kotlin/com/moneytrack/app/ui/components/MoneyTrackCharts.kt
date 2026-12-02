@@ -1,0 +1,320 @@
+package com.moneytrack.app.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.moneytrack.app.domain.model.CurrencyCode
+import com.moneytrack.app.ui.model.CategoryExpenseSlice
+import com.moneytrack.app.ui.model.Formatters
+import com.moneytrack.app.ui.model.MonthlyComparisonPoint
+import com.moneytrack.app.ui.theme.MoneyTrackTheme
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
+import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
+import java.util.Locale
+
+@Composable
+fun ExpenseDonutChart(
+    slices: List<CategoryExpenseSlice>,
+    currency: CurrencyCode,
+    modifier: Modifier = Modifier
+) {
+    val totalAmount = remember(slices) { slices.sumOf { it.amount } }
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(168.dp)) {
+                val strokeWidth = 28.dp.toPx()
+                val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+
+                if (slices.isEmpty() || totalAmount <= 0.0) {
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth)
+                    )
+                } else {
+                    var startAngle = -90f
+                    val gapDegrees = if (slices.size > 1) 2.5f else 0f
+                    slices.forEach { slice ->
+                        val ratio = (slice.amount / totalAmount).toFloat()
+                        val sweep = (ratio * 360f - gapDegrees).coerceAtLeast(1f)
+                        drawArc(
+                            color = Color(slice.category.colorHex),
+                            startAngle = startAngle,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                        )
+                        startAngle += ratio * 360f
+                    }
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Total gastos",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = Formatters.formatCompactCurrency(totalAmount, currency),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            slices.forEach { slice ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(Color(slice.category.colorHex))
+                        )
+                        Text(
+                            text = slice.category.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.1f%%", slice.percentage),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = Formatters.formatCurrency(slice.amount, currency),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun IncomeVsExpenseBarChart(
+    points: List<MonthlyComparisonPoint>,
+    currency: CurrencyCode,
+    modifier: Modifier = Modifier
+) {
+    val financeColors = MoneyTrackTheme.financeColors
+    val chartModel = remember(points) {
+        CartesianChartModel(
+            ColumnCartesianLayerModel.build {
+                series(points.map { it.income })
+                series(points.map { it.expense })
+            }
+        )
+    }
+
+    val xFormatter = remember(points) {
+        CartesianValueFormatter { _, value, _ ->
+            points.getOrNull(value.toInt())?.label ?: ""
+        }
+    }
+    val yFormatter = remember(currency) {
+        CartesianValueFormatter { _, value, _ ->
+            Formatters.formatCompactCurrency(value, currency)
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ProvideVicoTheme(
+            rememberM3VicoTheme(
+                columnCartesianLayerColors = listOf(financeColors.income, financeColors.expense)
+            )
+        ) {
+            val incomeBar = rememberLineComponent(
+                fill = Fill(financeColors.income),
+                thickness = 12.dp
+            )
+            val expenseBar = rememberLineComponent(
+                fill = Fill(financeColors.expense),
+                thickness = 12.dp
+            )
+            val columnLayer = rememberColumnCartesianLayer(
+                columnProvider = ColumnCartesianLayer.ColumnProvider.series(incomeBar, expenseBar),
+                mergeMode = { ColumnCartesianLayer.MergeMode.Grouped() }
+            )
+            val chart = rememberCartesianChart(
+                columnLayer,
+                startAxis = VerticalAxis.rememberStart(valueFormatter = yFormatter),
+                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xFormatter)
+            )
+            CartesianChartHost(
+                chart = chart,
+                model = chartModel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ChartLegendDot(color = financeColors.income, label = "Ingresos")
+            Spacer(modifier = Modifier.width(20.dp))
+            ChartLegendDot(color = financeColors.expense, label = "Gastos")
+        }
+    }
+}
+
+@Composable
+fun ExpenseEvolutionLineChart(
+    points: List<MonthlyComparisonPoint>,
+    currency: CurrencyCode,
+    modifier: Modifier = Modifier
+) {
+    val financeColors = MoneyTrackTheme.financeColors
+    val chartModel = remember(points) {
+        CartesianChartModel(
+            LineCartesianLayerModel.build {
+                series(points.map { it.expense })
+            }
+        )
+    }
+
+    val xFormatter = remember(points) {
+        CartesianValueFormatter { _, value, _ ->
+            points.getOrNull(value.toInt())?.label ?: ""
+        }
+    }
+    val yFormatter = remember(currency) {
+        CartesianValueFormatter { _, value, _ ->
+            Formatters.formatCompactCurrency(value, currency)
+        }
+    }
+
+    ProvideVicoTheme(
+        rememberM3VicoTheme(
+            lineCartesianLayerColors = listOf(financeColors.expense)
+        )
+    ) {
+        val line = LineCartesianLayer.rememberLine(
+            fill = LineCartesianLayer.LineFill.single(Fill(financeColors.expense)),
+            areaFill = LineCartesianLayer.AreaFill.single(
+                Fill(financeColors.expense.copy(alpha = 0.18f))
+            )
+        )
+        val lineLayer = rememberLineCartesianLayer(
+            lineProvider = LineCartesianLayer.LineProvider.series(line)
+        )
+        val chart = rememberCartesianChart(
+            lineLayer,
+            startAxis = VerticalAxis.rememberStart(valueFormatter = yFormatter),
+            bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xFormatter)
+        )
+        CartesianChartHost(
+            chart = chart,
+            model = chartModel,
+            modifier = modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun ChartLegendDot(
+    color: Color,
+    label: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
