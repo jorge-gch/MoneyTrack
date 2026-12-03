@@ -82,46 +82,6 @@ MoneyTrack follows **MVVM + Repository** architecture with unidirectional data f
 
 ---
 
-## Project Structure
-
-```text
-app/src/
-├── main/
-│   ├── AndroidManifest.xml
-│   ├── kotlin/com/moneytrack/app/
-│   │   ├── MainActivity.kt                  # Edge-to-edge host, theme & nav setup
-│   │   ├── MoneyTrackApp.kt                 # Application class & default category seeding
-│   │   ├── data/
-│   │   │   ├── local/
-│   │   │   │   ├── MoneyTrackDatabase.kt    # Room database definition & onCreate seeder
-│   │   │   │   ├── DatabaseConfig.kt        # DB name and version constants
-│   │   │   │   ├── converter/               # Room TypeConverters
-│   │   │   │   ├── dao/                     # CategoryDao, TransactionDao, BudgetDao
-│   │   │   │   ├── entity/                  # CategoryEntity, TransactionEntity, BudgetEntity
-│   │   │   │   ├── relation/                # TransactionWithCategory, BudgetWithCategory
-│   │   │   │   └── seed/                    # DefaultCategoriesSeeder
-│   │   │   ├── mapper/                      # Entity <-> Domain <-> UI model mappers
-│   │   │   ├── preferences/                 # DataStore PreferencesRepository & config
-│   │   │   └── repository/                  # AppContainer & Room-backed repositories
-│   │   ├── domain/model/                    # Transaction, Category, Budget, FinanceEnums
-│   │   └── ui/
-│   │       ├── MoneyTrackViewModelFactory.kt
-│   │       ├── navigation/                  # Type-safe routes & responsive NavHost
-│   │       ├── theme/                       # Material 3 colors, FinanceColors, typography
-│   │       ├── model/                       # UI models, formatters, icon mapper
-│   │       ├── components/                  # Reusable cards, badges & Vico/Canvas charts
-│   │       ├── dashboard/                   # DashboardScreen & DashboardViewModel
-│   │       ├── transactions/                # TransactionsScreen, AddEditTransactionScreen & VMs
-│   │       ├── budgets/                     # BudgetsScreen & BudgetsViewModel
-│   │       ├── statistics/                  # StatisticsScreen & StatisticsViewModel
-│   │       ├── categories/                  # CategoriesScreen & CategoriesViewModel
-│   │       └── settings/                    # SettingsScreen & SettingsViewModel
-│   └── res/                                 # App icons, XML backup rules, strings & themes
-├── test/kotlin/com/moneytrack/app/          # JVM unit tests
-└── androidTest/kotlin/com/moneytrack/app/   # Room & Compose UI instrumented tests
-```
-
----
 
 ## Getting Started
 
@@ -150,33 +110,7 @@ app/src/
 
 ---
 
-## Testing
 
-The project includes both JVM unit tests and Android instrumented tests:
-
-- **Unit Tests** (`app/src/test/kotlin/com/moneytrack/app/`):
-  - `MoneyTrackSetupTest`
-  - `DatabaseModelsAndMappersTest`
-  - `DashboardModuleTest`
-  - `TransactionsModuleTest`
-  - `BudgetsModuleTest`
-  - `CategoriesModuleTest`
-  - `StatisticsModuleTest`
-  - `SettingsModuleTest`
-
-  ```bash
-  ./gradlew testDebugUnitTest
-  ```
-
-- **Instrumented Tests** (`app/src/androidTest/kotlin/com/moneytrack/app/`):
-  - `MoneyTrackDatabaseTest` — In-memory Room DAO, relation, and repository verification
-  - `MoneyTrackUiAndNavigationTest` — Jetpack Compose chart states and adaptive navigation verification
-
-  ```bash
-  ./gradlew connectedDebugAndroidTest
-  ```
-
----
 
 ## License
 
