@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -166,7 +168,8 @@ fun TransactionItemCard(
     transaction: TransactionUiModel,
     currency: CurrencyCode,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteClick: (() -> Unit)? = null
 ) {
     val financeColors = MoneyTrackTheme.financeColors
     val isIncome = transaction.type == TransactionType.INCOME
@@ -187,7 +190,12 @@ fun TransactionItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(
+                    start = 14.dp,
+                    end = if (onDeleteClick != null) 6.dp else 14.dp,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CategoryIconBadge(category = transaction.category)
@@ -240,6 +248,20 @@ fun TransactionItemCard(
                 fontWeight = FontWeight.SemiBold,
                 color = amountColor
             )
+
+            if (onDeleteClick != null) {
+                IconButton(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Eliminar transacción",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -249,7 +271,8 @@ fun BudgetProgressCard(
     budget: BudgetUiModel,
     currency: CurrencyCode,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteClick: (() -> Unit)? = null
 ) {
     val financeColors = MoneyTrackTheme.financeColors
     val animatedProgress by animateFloatAsState(
@@ -259,9 +282,9 @@ fun BudgetProgressCard(
 
     val (indicatorColor, alertLabel) = when (budget.alertLevel) {
         BudgetAlertLevel.NORMAL -> MaterialTheme.colorScheme.primary to null
-        BudgetAlertLevel.WARNING_80 -> financeColors.warning to "80% alcanzado"
-        BudgetAlertLevel.ALERT_90 -> financeColors.alert to "90% alcanzado"
-        BudgetAlertLevel.EXCEEDED_100 -> financeColors.expense to "Presupuesto excedido"
+        BudgetAlertLevel.WARNING_80 -> financeColors.warning to "Alerta: 80% del presupuesto alcanzado"
+        BudgetAlertLevel.ALERT_90 -> financeColors.alert to "Alerta crítica: 90% del presupuesto alcanzado"
+        BudgetAlertLevel.EXCEEDED_100 -> financeColors.expense to "Presupuesto excedido (100%+)"
     }
 
     Card(
@@ -318,12 +341,30 @@ fun BudgetProgressCard(
                     }
                 }
 
-                Text(
-                    text = "${budget.percentageInt}%",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = indicatorColor
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${budget.percentageInt}%",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = indicatorColor
+                    )
+                    if (onDeleteClick != null) {
+                        IconButton(
+                            onClick = onDeleteClick,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Eliminar presupuesto",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             LinearProgressIndicator(

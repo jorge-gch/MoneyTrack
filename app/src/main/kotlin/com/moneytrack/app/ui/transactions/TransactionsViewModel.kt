@@ -1,15 +1,21 @@
 package com.moneytrack.app.ui.transactions
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moneytrack.app.data.mapper.toUiModel
+import com.moneytrack.app.data.repository.CategoryRepository
+import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
-import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.model.TransactionUiModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 enum class TransactionTypeFilter(val label: String) {
@@ -18,18 +24,40 @@ enum class TransactionTypeFilter(val label: String) {
     EXPENSE("Gastos")
 }
 
-data class TransactionsUiState(
-    val allTransactions: List<TransactionUiModel> = SampleFinanceData.sampleTransactions,
-    val filteredTransactions: List<TransactionUiModel> = SampleFinanceData.sampleTransactions,
-    val categories: List<CategoryUiModel> = SampleFinanceData.allCategories,
+enum class TransactionSortOption(val label: String) {
+    DATE_DESC("Más recientes"),
+    DATE_ASC("Más antiguos"),
+    AMOUNT_DESC("Mayor monto"),
+    AMOUNT_ASC("Menor monto")
+}
+
+private data class TransactionFilterParams(
     val searchQuery: String = "",
     val typeFilter: TransactionTypeFilter = TransactionTypeFilter.ALL,
     val selectedCategoryId: Long? = null,
     val selectedDateMillis: Long? = null,
     val selectedMonth: Int? = null,
     val selectedYear: Int? = null,
+    val sortOption: TransactionSortOption = TransactionSortOption.DATE_DESC
+)
+
+data class TransactionsUiState(
+    val allTransactions: List<TransactionUiModel> = emptyList(),
+    val filteredTransactions: List<TransactionUiModel> = emptyList(),
+    val categories: List<CategoryUiModel> = emptyList(),
+    val filterableCategories: List<CategoryUiModel> = emptyList(),
+    val availableMonthYears: List<Pair<Int, Int>> = emptyList(),
+    val searchQuery: String = "",
+    val typeFilter: TransactionTypeFilter = TransactionTypeFilter.ALL,
+    val selectedCategoryId: Long? = null,
+    val selectedDateMillis: Long? = null,
+    val selectedMonth: Int? = null,
+    val selectedYear: Int? = null,
+    val sortOption: TransactionSortOption = TransactionSortOption.DATE_DESC,
     val filteredIncome: Double = 0.0,
-    val filteredExpense: Double = 0.0
+    val filteredExpense: Double = 0.0,
+    val filteredBalance: Double = 0.0,
+    val statusMessage: String? = null
 ) {
     val hasActiveFilters: Boolean
         get() = searchQuery.isNotBlank() ||
@@ -37,106 +65,191 @@ data class TransactionsUiState(
             selectedCategoryId != null ||
             selectedDateMillis != null ||
             selectedMonth != null ||
-            selectedYear != null
+            selectedYear != null ||
+            sortOption != TransactionSortOption.DATE_DESC
 }
 
-class TransactionsViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(applyFilters(TransactionsUiState()))
-    val uiState: StateFlow<TransactionsUiState> = _uiState.asStateFlow()
+class TransactionsViewModel(
+    private val transactionRepository: TransactionRepository,
+    categoryRepository: CategoryRepository
+) : ViewModel() {
+
+    private val filterParams = MutableStateFlow(TransactionFilterParams())
+    private val statusMessageFlow = MutableStateFlow<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            categoryRepository.ensureDefaultCategoriesSeeded()
+        }
+    }
+
+    val uiState: StateFlow<TransactionsUiState> = combine(
+        transactionRepository.observeAll(),
+        categoryRepository.observeAll(),
+        filterParams,
+        statusMessageFlow
+    ) { transactions, categories, params, statusMessage ->
+        val txUiModels = transactions.map { it.toUiModel() }
+        val categoryUiModels = categories.map { it.toUiModel() }
+        val filterableCategories = when (params.typeFilter) {
+            TransactionTypeFilter.ALL -> categoryUiModels
+            TransactionTypeFilter.INCOME -> categoryUiModels.filter { it.type == TransactionType.INCOME }
+            TransactionTypeFilter.EXPENSE -> categoryUiModels.filter { it.type == TransactionType.EXPENSE }
+        }
+
+        val activeCategoryId = params.selectedCategoryId
+            ?.takeIf { selectedId -> filterableCategories.any { it.id == selectedId } }
+
+        val selectedDate: LocalDate? = params.selectedDateMillis?.let(Formatters::millisToLocalDate)
+
+        val filtered = txUiModels.filter { tx ->
+            val matchesQuery = params.searchQuery.isBlank() ||
+                tx.description.contains(params.searchQuery, ignoreCase = true) ||
+                tx.category.name.contains(params.searchQuery, ignoreCase = true) ||
+                tx.note.contains(params.searchQuery, ignoreCase = true)
+
+            val matchesType = when (params.typeFilter) {
+                TransactionTypeFilter.ALL -> true
+                TransactionTypeFilter.INCOME -> tx.type == TransactionType.INCOME
+                TransactionTypeFilter.EXPENSE -> tx.type == TransactionType.EXPENSE
+            }
+
+            val matchesCategory = activeCategoryId == null || tx.category.id == activeCategoryId
+
+            val txDate = Formatters.millisToLocalDate(tx.dateMillis)
+            val matchesDate = selectedDate == null || txDate == selectedDate
+            val matchesMonthYear = (params.selectedMonth == null || txDate.monthValue == params.selectedMonth) &&
+                (params.selectedYear == null || txDate.year == params.selectedYear)
+
+            matchesQuery && matchesType && matchesCategory && matchesDate && matchesMonthYear
+        }
+
+        val sorted = when (params.sortOption) {
+            TransactionSortOption.DATE_DESC -> filtered.sortedWith(
+                compareByDescending<TransactionUiModel> { it.dateMillis }
+                    .thenByDescending { it.id }
+            )
+            TransactionSortOption.DATE_ASC -> filtered.sortedWith(
+                compareBy<TransactionUiModel> { it.dateMillis }
+                    .thenBy { it.id }
+            )
+            TransactionSortOption.AMOUNT_DESC -> filtered.sortedWith(
+                compareByDescending<TransactionUiModel> { it.amount }
+                    .thenByDescending { it.dateMillis }
+                    .thenByDescending { it.id }
+            )
+            TransactionSortOption.AMOUNT_ASC -> filtered.sortedWith(
+                compareBy<TransactionUiModel> { it.amount }
+                    .thenByDescending { it.dateMillis }
+                    .thenByDescending { it.id }
+            )
+        }
+
+        val income = sorted.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+        val expense = sorted.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+        val availableMonths = buildAvailableMonthYears(txUiModels)
+
+        TransactionsUiState(
+            allTransactions = txUiModels,
+            filteredTransactions = sorted,
+            categories = categoryUiModels,
+            filterableCategories = filterableCategories,
+            availableMonthYears = availableMonths,
+            searchQuery = params.searchQuery,
+            typeFilter = params.typeFilter,
+            selectedCategoryId = activeCategoryId,
+            selectedDateMillis = params.selectedDateMillis,
+            selectedMonth = params.selectedMonth,
+            selectedYear = params.selectedYear,
+            sortOption = params.sortOption,
+            filteredIncome = income,
+            filteredExpense = expense,
+            filteredBalance = income - expense,
+            statusMessage = statusMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TransactionsUiState()
+    )
 
     fun updateSearchQuery(query: String) {
-        _uiState.update { applyFilters(it.copy(searchQuery = query)) }
+        filterParams.update { it.copy(searchQuery = query) }
     }
 
     fun selectTypeFilter(filter: TransactionTypeFilter) {
-        _uiState.update { state ->
-            val resetCategory = state.selectedCategoryId?.let { catId ->
-                val cat = state.categories.firstOrNull { it.id == catId }
+        val currentCategories = uiState.value.categories
+        filterParams.update { params ->
+            val resetCategory = params.selectedCategoryId?.let { catId ->
+                val cat = currentCategories.firstOrNull { it.id == catId }
                 when (filter) {
                     TransactionTypeFilter.INCOME -> if (cat?.type == TransactionType.INCOME) catId else null
                     TransactionTypeFilter.EXPENSE -> if (cat?.type == TransactionType.EXPENSE) catId else null
                     TransactionTypeFilter.ALL -> catId
                 }
             }
-            applyFilters(state.copy(typeFilter = filter, selectedCategoryId = resetCategory))
+            params.copy(typeFilter = filter, selectedCategoryId = resetCategory)
         }
     }
 
     fun selectCategoryFilter(categoryId: Long?) {
-        _uiState.update { applyFilters(it.copy(selectedCategoryId = categoryId)) }
+        filterParams.update { it.copy(selectedCategoryId = categoryId) }
     }
 
     fun selectDateFilter(dateMillis: Long?) {
-        _uiState.update {
-            applyFilters(
-                it.copy(
-                    selectedDateMillis = dateMillis,
-                    selectedMonth = if (dateMillis != null) null else it.selectedMonth,
-                    selectedYear = if (dateMillis != null) null else it.selectedYear
-                )
+        filterParams.update {
+            it.copy(
+                selectedDateMillis = dateMillis,
+                selectedMonth = if (dateMillis != null) null else it.selectedMonth,
+                selectedYear = if (dateMillis != null) null else it.selectedYear
             )
         }
     }
 
     fun selectMonthYear(month: Int?, year: Int?) {
-        _uiState.update {
-            applyFilters(
-                it.copy(
-                    selectedMonth = month,
-                    selectedYear = year,
-                    selectedDateMillis = if (month != null) null else it.selectedDateMillis
-                )
+        filterParams.update {
+            it.copy(
+                selectedMonth = month,
+                selectedYear = year,
+                selectedDateMillis = if (month != null) null else it.selectedDateMillis
             )
         }
+    }
+
+    fun selectSortOption(option: TransactionSortOption) {
+        filterParams.update { it.copy(sortOption = option) }
     }
 
     fun clearFilters() {
-        _uiState.update {
-            applyFilters(
-                it.copy(
-                    searchQuery = "",
-                    typeFilter = TransactionTypeFilter.ALL,
-                    selectedCategoryId = null,
-                    selectedDateMillis = null,
-                    selectedMonth = null,
-                    selectedYear = null
-                )
-            )
+        filterParams.value = TransactionFilterParams()
+    }
+
+    fun deleteTransaction(transactionId: Long) {
+        viewModelScope.launch {
+            transactionRepository.deleteTransaction(transactionId)
+            statusMessageFlow.value = "Transacción eliminada"
         }
     }
 
-    private fun applyFilters(state: TransactionsUiState): TransactionsUiState {
-        val selectedDate: LocalDate? = state.selectedDateMillis?.let(Formatters::millisToLocalDate)
+    fun consumeStatusMessage() {
+        statusMessageFlow.value = null
+    }
 
-        val result = state.allTransactions.filter { tx ->
-            val matchesQuery = state.searchQuery.isBlank() ||
-                tx.description.contains(state.searchQuery, ignoreCase = true) ||
-                tx.category.name.contains(state.searchQuery, ignoreCase = true) ||
-                tx.note.contains(state.searchQuery, ignoreCase = true)
-
-            val matchesType = when (state.typeFilter) {
-                TransactionTypeFilter.ALL -> true
-                TransactionTypeFilter.INCOME -> tx.type == TransactionType.INCOME
-                TransactionTypeFilter.EXPENSE -> tx.type == TransactionType.EXPENSE
-            }
-
-            val matchesCategory = state.selectedCategoryId == null || tx.category.id == state.selectedCategoryId
-
-            val txDate = Formatters.millisToLocalDate(tx.dateMillis)
-            val matchesDate = selectedDate == null || txDate == selectedDate
-            val matchesMonthYear = (state.selectedMonth == null || txDate.monthValue == state.selectedMonth) &&
-                (state.selectedYear == null || txDate.year == state.selectedYear)
-
-            matchesQuery && matchesType && matchesCategory && matchesDate && matchesMonthYear
+    private fun buildAvailableMonthYears(transactions: List<TransactionUiModel>): List<Pair<Int, Int>> {
+        val now = LocalDate.now()
+        val recent = (0L..5L).map { offset ->
+            val date = now.minusMonths(offset)
+            date.monthValue to date.year
         }
-
-        val income = result.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-        val expense = result.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
-
-        return state.copy(
-            filteredTransactions = result,
-            filteredIncome = income,
-            filteredExpense = expense
-        )
+        val fromTransactions = transactions.map { tx ->
+            val date = Formatters.millisToLocalDate(tx.dateMillis)
+            date.monthValue to date.year
+        }
+        return (recent + fromTransactions)
+            .distinct()
+            .sortedWith(
+                compareByDescending<Pair<Int, Int>> { it.second }
+                    .thenByDescending { it.first }
+            )
     }
 }

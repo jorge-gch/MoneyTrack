@@ -80,7 +80,7 @@ fun SettingsScreen(
         onManageCategoriesClick = onManageCategoriesClick,
         onOpenClearDataDialog = { settingsViewModel.setShowClearDataDialog(true) },
         onDismissClearDataDialog = { settingsViewModel.setShowClearDataDialog(false) },
-        onConfirmClearData = settingsViewModel::confirmClearDataPreview,
+        onConfirmClearData = settingsViewModel::confirmClearData,
         modifier = modifier
     )
 }

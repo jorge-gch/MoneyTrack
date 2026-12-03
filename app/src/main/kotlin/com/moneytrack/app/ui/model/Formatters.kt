@@ -5,6 +5,7 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -87,5 +88,26 @@ object Formatters {
 
     fun localDateToMillis(date: LocalDate): Long {
         return date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    /**
+     * Material 3 DatePicker emite milisegundos en medianoche UTC.
+     * Convierte esos milisegundos al inicio del día en la zona horaria local
+     * preservando exactamente el día calendario seleccionado.
+     */
+    fun utcDatePickerMillisToLocalMillis(utcMillis: Long): Long {
+        val localDate = Instant.ofEpochMilli(utcMillis)
+            .atZone(ZoneOffset.UTC)
+            .toLocalDate()
+        return localDateToMillis(localDate)
+    }
+
+    /**
+     * Convierte milisegundos locales a medianoche UTC para inicializar
+     * el estado de Material 3 DatePicker sin desfases de zona horaria.
+     */
+    fun localMillisToUtcDatePickerMillis(localMillis: Long): Long {
+        val localDate = millisToLocalDate(localMillis)
+        return localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
 }

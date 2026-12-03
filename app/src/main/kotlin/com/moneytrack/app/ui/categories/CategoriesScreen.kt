@@ -7,13 +7,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,51 +38,72 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.CategoryIconBadge
 import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.CategoryUiModel
+import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
 
 @Composable
 fun CategoriesScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: CategoriesViewModel = viewModel()
+    viewModel: CategoriesViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeStatusMessage()
+        }
+    }
+
     CategoriesContent(
         uiState = uiState,
+        snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onTabSelect = viewModel::selectTab,
         onOpenCreate = viewModel::openCreateDialog,
         onOpenEdit = viewModel::openEditDialog,
-        onDeleteCustom = viewModel::deleteCustomCategoryPreview,
+        onRequestDelete = viewModel::requestDeleteCategory,
+        onSelectReassignTarget = viewModel::selectReassignTarget,
+        onConfirmDelete = viewModel::confirmDeleteCategory,
+        onDismissDeletePrompt = viewModel::dismissDeletePrompt,
         onDismissDialog = viewModel::dismissDialog,
         onDraftNameChange = viewModel::updateDraftName,
         onDraftTypeChange = viewModel::updateDraftType,
         onDraftIconSelect = viewModel::updateDraftIcon,
         onDraftColorSelect = viewModel::updateDraftColor,
-        onSaveDraft = viewModel::saveDraftCategoryPreview,
+        onSaveDraft = viewModel::saveCategory,
         modifier = modifier
     )
 }
@@ -90,11 +112,15 @@ fun CategoriesScreen(
 @Composable
 internal fun CategoriesContent(
     uiState: CategoriesUiState,
+    snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
     onTabSelect: (TransactionType) -> Unit,
     onOpenCreate: () -> Unit,
     onOpenEdit: (CategoryUiModel) -> Unit,
-    onDeleteCustom: (Long) -> Unit,
+    onRequestDelete: (CategoryUiModel) -> Unit,
+    onSelectReassignTarget: (Long) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onDismissDeletePrompt: () -> Unit,
     onDismissDialog: () -> Unit,
     onDraftNameChange: (String) -> Unit,
     onDraftTypeChange: (TransactionType) -> Unit,
@@ -117,8 +143,19 @@ internal fun CategoriesContent(
         )
     }
 
+    uiState.deletePrompt?.let { prompt ->
+        DeleteCategoryDialog(
+            prompt = prompt,
+            isProcessing = uiState.isProcessing,
+            onSelectTarget = onSelectReassignTarget,
+            onConfirm = onConfirmDelete,
+            onDismiss = onDismissDeletePrompt
+        )
+    }
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Categorías", fontWeight = FontWeight.SemiBold) },
@@ -176,6 +213,12 @@ internal fun CategoriesContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(uiState.visibleCategories, key = { it.id }) { category ->
+                    val associatedCount = uiState.transactionCountsByCategoryId[category.id] ?: 0
+                    val movementsLabel = when (associatedCount) {
+                        0 -> "Sin movimientos"
+                        1 -> "1 movimiento"
+                        else -> "$associatedCount movimientos"
+                    }
                     Card(
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -198,17 +241,29 @@ internal fun CategoriesContent(
                                 Text(
                                     text = category.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = if (category.isDefault) "Predeterminada" else "Personalizada",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
                                     Text(
-                                        text = if (category.isDefault) "Predeterminada" else "Personalizada",
+                                        text = movementsLabel,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -222,7 +277,7 @@ internal fun CategoriesContent(
                             }
 
                             if (!category.isDefault) {
-                                IconButton(onClick = { onDeleteCustom(category.id) }) {
+                                IconButton(onClick = { onRequestDelete(category) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
                                         contentDescription = "Eliminar categoría",
@@ -238,7 +293,6 @@ internal fun CategoriesContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryEditorDialog(
     uiState: CategoriesUiState,
@@ -249,6 +303,15 @@ private fun CategoryEditorDialog(
     onColorSelect: (Long) -> Unit,
     onConfirm: () -> Unit
 ) {
+    val previewCategory = CategoryUiModel(
+        id = uiState.editingCategory?.id ?: 0L,
+        name = uiState.draftName.trim().ifEmpty { "Vista previa" },
+        type = uiState.draftType,
+        iconKey = uiState.draftIconKey,
+        colorHex = uiState.draftColorHex,
+        isDefault = uiState.editingCategory?.isDefault ?: false
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -262,30 +325,78 @@ private fun CategoryEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CategoryIconBadge(category = previewCategory)
+                        Column {
+                            Text(
+                                text = previewCategory.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (uiState.draftType == TransactionType.EXPENSE) "Gasto" else "Ingreso",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = uiState.draftName,
                     onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Nombre") },
                     isError = uiState.nameError != null,
-                    supportingText = uiState.nameError?.let { error -> { Text(error) } },
+                    supportingText = {
+                        Text(
+                            uiState.nameError
+                                ?: "${uiState.draftName.length}/${CategoriesViewModel.MAX_NAME_LENGTH}"
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val types = listOf(
-                        TransactionType.EXPENSE to "Gasto",
-                        TransactionType.INCOME to "Ingreso"
-                    )
-                    types.forEachIndexed { index, (type, label) ->
-                        SegmentedButton(
-                            selected = uiState.draftType == type,
-                            onClick = { onTypeChange(type) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size)
-                        ) {
-                            Text(label)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val types = listOf(
+                            TransactionType.EXPENSE to "Gasto",
+                            TransactionType.INCOME to "Ingreso"
+                        )
+                        types.forEachIndexed { index, (type, label) ->
+                            SegmentedButton(
+                                selected = uiState.draftType == type,
+                                onClick = { onTypeChange(type) },
+                                enabled = uiState.canEditType,
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size)
+                            ) {
+                                Text(label)
+                            }
                         }
+                    }
+                    if (!uiState.canEditType) {
+                        val lockReason = if (uiState.editingCategory?.isDefault == true) {
+                            "Las categorías predeterminadas conservan su tipo."
+                        } else {
+                            "No puedes cambiar el tipo porque tiene ${uiState.editingAssociatedCount} movimientos asociados."
+                        }
+                        Text(
+                            text = lockReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -355,16 +466,169 @@ private fun CategoryEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !uiState.isProcessing
+            ) {
                 Text("Guardar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !uiState.isProcessing
+            ) {
                 Text("Cancelar")
             }
         }
     )
+}
+
+@Composable
+private fun DeleteCategoryDialog(
+    prompt: DeleteCategoryPrompt,
+    isProcessing: Boolean,
+    onSelectTarget: (Long) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val financeColors = MoneyTrackTheme.financeColors
+
+    when (prompt) {
+        is DeleteCategoryPrompt.ConfirmSimple -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text("Eliminar categoría", fontWeight = FontWeight.SemiBold) },
+                text = {
+                    Text(
+                        "¿Deseas eliminar la categoría personalizada \"${prompt.category.name}\"? " +
+                            "No tiene transacciones asociadas."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = onConfirm,
+                        enabled = !isProcessing
+                    ) {
+                        Text("Eliminar", color = financeColors.expense)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss, enabled = !isProcessing) {
+                        Text("Cancelar")
+                    }
+                }
+            )
+        }
+
+        is DeleteCategoryPrompt.ReassignTransactions -> {
+            val hasTargets = prompt.targetCategories.isNotEmpty()
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = financeColors.warning
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Categoría en uso",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "\"${prompt.category.name}\" tiene ${prompt.associatedCount} " +
+                                "${if (prompt.associatedCount == 1) "transacción asociada" else "transacciones asociadas"}. " +
+                                "Para eliminarla, elige a qué categoría del mismo tipo deseas reasignarlas primero:"
+                        )
+                        if (!hasTargets) {
+                            Text(
+                                text = "No hay otra categoría disponible del mismo tipo para reasignar estas transacciones.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = financeColors.expense
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                prompt.targetCategories.forEach { target ->
+                                    val selected = target.id == prompt.selectedTargetCategoryId
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { onSelectTarget(target.id) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        },
+                                        border = BorderStroke(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                            }
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RadioButton(
+                                                selected = selected,
+                                                onClick = { onSelectTarget(target.id) }
+                                            )
+                                            CategoryIconBadge(
+                                                category = target,
+                                                size = 32.dp,
+                                                iconSize = 18.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Text(
+                                                text = target.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = onConfirm,
+                        enabled = !isProcessing && hasTargets && prompt.selectedTargetCategoryId != null
+                    ) {
+                        Text("Reasignar y eliminar", color = financeColors.expense)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss, enabled = !isProcessing) {
+                        Text("Cancelar")
+                    }
+                }
+            )
+        }
+    }
 }
 
 @Preview(showBackground = true)
@@ -372,12 +636,16 @@ private fun CategoryEditorDialog(
 private fun CategoriesScreenPreview() {
     MoneyTrackTheme {
         CategoriesContent(
-            uiState = CategoriesUiState(),
+            uiState = CategoriesUiState(categories = SampleFinanceData.allCategories),
+            snackbarHostState = remember { SnackbarHostState() },
             onNavigateBack = {},
             onTabSelect = {},
             onOpenCreate = {},
             onOpenEdit = {},
-            onDeleteCustom = {},
+            onRequestDelete = {},
+            onSelectReassignTarget = {},
+            onConfirmDelete = {},
+            onDismissDeletePrompt = {},
             onDismissDialog = {},
             onDraftNameChange = {},
             onDraftTypeChange = {},

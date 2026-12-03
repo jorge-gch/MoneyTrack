@@ -1,19 +1,28 @@
 package com.moneytrack.app.ui.dashboard
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moneytrack.app.data.mapper.toUiModel
+import com.moneytrack.app.data.repository.BudgetRepository
+import com.moneytrack.app.data.repository.CategoryRepository
+import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.CategoryExpenseSlice
 import com.moneytrack.app.ui.model.Formatters
-import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.model.TransactionUiModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 data class DashboardUiState(
-    val currentMonthLabel: String = "",
+    val currentMonthLabel: String = Formatters.formatMonthYear(
+        LocalDate.now().monthValue,
+        LocalDate.now().year
+    ),
     val totalBalance: Double = 0.0,
     val monthlyIncome: Double = 0.0,
     val monthlyExpense: Double = 0.0,
@@ -23,30 +32,89 @@ data class DashboardUiState(
     val highlightedBudgets: List<BudgetUiModel> = emptyList()
 )
 
-class DashboardViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(createSampleState())
-    val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+class DashboardViewModel(
+    transactionRepository: TransactionRepository,
+    budgetRepository: BudgetRepository,
+    categoryRepository: CategoryRepository
+) : ViewModel() {
 
-    private fun createSampleState(): DashboardUiState {
-        val now = LocalDate.now()
-        val transactions = SampleFinanceData.sampleTransactions
-        val income = transactions
+    private val currentDate = LocalDate.now()
+    private val currentMonth = currentDate.monthValue
+    private val currentYear = currentDate.year
+
+    init {
+        viewModelScope.launch {
+            categoryRepository.ensureDefaultCategoriesSeeded()
+        }
+    }
+
+    val uiState: StateFlow<DashboardUiState> = combine(
+        transactionRepository.observeAll(),
+        budgetRepository.observeByMonthAndYear(currentMonth, currentYear)
+    ) { transactions, budgets ->
+        val totalIncomeAllTime = transactions
             .filter { it.type == TransactionType.INCOME }
             .sumOf { it.amount }
-        val expense = transactions
+        val totalExpenseAllTime = transactions
             .filter { it.type == TransactionType.EXPENSE }
             .sumOf { it.amount }
-        val monthlyBalance = income - expense
+        val totalBalance = totalIncomeAllTime - totalExpenseAllTime
 
-        return DashboardUiState(
-            currentMonthLabel = Formatters.formatMonthYear(now.monthValue, now.year),
-            totalBalance = 8_450_000.0 + monthlyBalance,
-            monthlyIncome = income,
-            monthlyExpense = expense,
+        val currentMonthTransactions = transactions.filter { tx ->
+            val date = Formatters.millisToLocalDate(tx.dateMillis)
+            date.monthValue == currentMonth && date.year == currentYear
+        }
+
+        val monthlyIncome = currentMonthTransactions
+            .filter { it.type == TransactionType.INCOME }
+            .sumOf { it.amount }
+        val monthlyExpense = currentMonthTransactions
+            .filter { it.type == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+        val monthlyBalance = monthlyIncome - monthlyExpense
+
+        val monthlyExpenseByCategory = currentMonthTransactions
+            .filter { it.type == TransactionType.EXPENSE }
+            .groupBy { it.category.id }
+
+        val slices = if (monthlyExpense > 0.0) {
+            monthlyExpenseByCategory.values
+                .map { group ->
+                    val amount = group.sumOf { it.amount }
+                    CategoryExpenseSlice(
+                        category = group.first().category.toUiModel(),
+                        amount = amount,
+                        percentage = ((amount / monthlyExpense) * 100.0).toFloat()
+                    )
+                }
+                .sortedByDescending { it.amount }
+                .take(4)
+        } else {
+            emptyList()
+        }
+
+        val budgetUiModels = budgets.map { budget ->
+            val spent = if (budget.category == null) {
+                monthlyExpense
+            } else {
+                monthlyExpenseByCategory[budget.category.id]?.sumOf { it.amount } ?: 0.0
+            }
+            budget.toUiModel(spentAmount = spent)
+        }
+
+        DashboardUiState(
+            currentMonthLabel = Formatters.formatMonthYear(currentMonth, currentYear),
+            totalBalance = totalBalance,
+            monthlyIncome = monthlyIncome,
+            monthlyExpense = monthlyExpense,
             monthlyBalance = monthlyBalance,
-            recentTransactions = transactions.take(5),
-            expenseSummarySlices = SampleFinanceData.expenseSlices.take(4),
-            highlightedBudgets = SampleFinanceData.sampleBudgets.take(3)
+            recentTransactions = transactions.take(5).map { it.toUiModel() },
+            expenseSummarySlices = slices,
+            highlightedBudgets = budgetUiModels.take(3)
         )
-    }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DashboardUiState()
+    )
 }

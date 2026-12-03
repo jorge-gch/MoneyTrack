@@ -45,20 +45,20 @@ data class BudgetUiModel(
     val remainingAmount: Double
         get() = limitAmount - spentAmount
 
-    val rawProgress: Float
-        get() = if (limitAmount <= 0.0) 0f else (spentAmount / limitAmount).toFloat()
+    private val progressRatio: Double
+        get() = if (limitAmount <= 0.0) 0.0 else (spentAmount / limitAmount)
 
     val clampedProgress: Float
-        get() = rawProgress.coerceIn(0f, 1f)
+        get() = progressRatio.toFloat().coerceIn(0f, 1f)
 
     val percentageInt: Int
-        get() = (rawProgress * 100f).toInt()
+        get() = (progressRatio * 100.0 + 1e-9).toInt()
 
     val alertLevel: BudgetAlertLevel
         get() = when {
-            rawProgress >= 1.0f -> BudgetAlertLevel.EXCEEDED_100
-            rawProgress >= 0.9f -> BudgetAlertLevel.ALERT_90
-            rawProgress >= 0.8f -> BudgetAlertLevel.WARNING_80
+            progressRatio >= 1.0 -> BudgetAlertLevel.EXCEEDED_100
+            progressRatio >= 0.9 -> BudgetAlertLevel.ALERT_90
+            progressRatio >= 0.8 -> BudgetAlertLevel.WARNING_80
             else -> BudgetAlertLevel.NORMAL
         }
 }
@@ -67,7 +67,10 @@ data class MonthlyComparisonPoint(
     val label: String,
     val income: Double,
     val expense: Double
-)
+) {
+    val balance: Double
+        get() = income - expense
+}
 
 data class CategoryExpenseSlice(
     val category: CategoryUiModel,
@@ -79,5 +82,6 @@ enum class StatisticsPeriod(val label: String) {
     THIS_MONTH("Este mes"),
     LAST_3_MONTHS("3 meses"),
     LAST_6_MONTHS("6 meses"),
-    THIS_YEAR("Este año")
+    THIS_YEAR("Este año"),
+    ALL_TIME("Todo")
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.ui.model.CategoryExpenseSlice
@@ -120,45 +121,58 @@ fun ExpenseDonutChart(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            slices.forEach { slice ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+        if (slices.isEmpty() || totalAmount <= 0.0) {
+            Text(
+                text = "Sin gastos registrados en este período.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                slices.forEach { slice ->
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(Color(slice.category.colorHex))
-                        )
-                        Text(
-                            text = slice.category.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = String.format(Locale.US, "%.1f%%", slice.percentage),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = Formatters.formatCurrency(slice.amount, currency),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(slice.category.colorHex))
+                            )
+                            Text(
+                                text = slice.category.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%.1f%%", slice.percentage),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = Formatters.formatCurrency(slice.amount, currency),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -172,6 +186,15 @@ fun IncomeVsExpenseBarChart(
     currency: CurrencyCode,
     modifier: Modifier = Modifier
 ) {
+    val hasValues = points.isNotEmpty() && points.any { it.income > 0.0 || it.expense > 0.0 }
+    if (!hasValues) {
+        EmptyChartState(
+            message = "Registra ingresos o gastos para ver la comparativa mensual.",
+            modifier = modifier
+        )
+        return
+    }
+
     val financeColors = MoneyTrackTheme.financeColors
     val chartModel = remember(points) {
         CartesianChartModel(
@@ -246,6 +269,15 @@ fun ExpenseEvolutionLineChart(
     currency: CurrencyCode,
     modifier: Modifier = Modifier
 ) {
+    val hasValues = points.isNotEmpty() && points.any { it.expense > 0.0 }
+    if (!hasValues) {
+        EmptyChartState(
+            message = "Aún no hay gastos registrados para mostrar la evolución.",
+            modifier = modifier
+        )
+        return
+    }
+
     val financeColors = MoneyTrackTheme.financeColors
     val chartModel = remember(points) {
         CartesianChartModel(
@@ -292,6 +324,25 @@ fun ExpenseEvolutionLineChart(
                 .fillMaxWidth()
                 .height(200.dp)
                 .padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun EmptyChartState(
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(140.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

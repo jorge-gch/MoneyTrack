@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.BudgetProgressCard
 import com.moneytrack.app.ui.components.ExpenseDonutChart
 import com.moneytrack.app.ui.components.MetricSummaryCard
@@ -62,7 +63,7 @@ fun DashboardScreen(
     onViewAllTransactionsClick: () -> Unit,
     onViewBudgetsClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: DashboardViewModel = viewModel()
+    viewModel: DashboardViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DashboardContent(
@@ -213,12 +214,40 @@ internal fun DashboardContent(
             )
         }
 
-        items(uiState.recentTransactions, key = { it.id }) { transaction ->
-            TransactionItemCard(
-                transaction = transaction,
-                currency = currency,
-                onClick = { onTransactionClick(transaction.id) }
-            )
+        if (uiState.recentTransactions.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Aún no tienes movimientos",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Usa los botones de Ingreso o Gasto para registrar tu primer movimiento local.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            items(uiState.recentTransactions, key = { it.id }) { transaction ->
+                TransactionItemCard(
+                    transaction = transaction,
+                    currency = currency,
+                    onClick = { onTransactionClick(transaction.id) }
+                )
+            }
         }
 
         item {

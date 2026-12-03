@@ -1,139 +1,310 @@
 package com.moneytrack.app.ui.transactions
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moneytrack.app.data.mapper.toUiModel
+import com.moneytrack.app.data.repository.CategoryRepository
+import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
-import com.moneytrack.app.ui.model.SampleFinanceData
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 
-data class AddEditTransactionUiState(
+private data class TransactionFormDraft(
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val transactionNotFound: Boolean = false,
     val isEditMode: Boolean = false,
     val transactionId: Long? = null,
     val type: TransactionType = TransactionType.EXPENSE,
     val amountText: String = "",
     val description: String = "",
-    val selectedCategoryId: Long = SampleFinanceData.expenseCategories.first().id,
+    val selectedCategoryId: Long? = null,
     val dateMillis: Long = Formatters.localDateToMillis(LocalDate.now()),
     val note: String = "",
-    val availableCategories: List<CategoryUiModel> = SampleFinanceData.expenseCategories,
     val amountError: String? = null,
     val descriptionError: String? = null,
+    val categoryError: String? = null,
     val savedSuccess: Boolean = false
 )
 
-class AddEditTransactionViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(AddEditTransactionUiState())
-    val uiState: StateFlow<AddEditTransactionUiState> = _uiState.asStateFlow()
+data class AddEditTransactionUiState(
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val transactionNotFound: Boolean = false,
+    val isEditMode: Boolean = false,
+    val transactionId: Long? = null,
+    val type: TransactionType = TransactionType.EXPENSE,
+    val amountText: String = "",
+    val description: String = "",
+    val selectedCategoryId: Long? = null,
+    val dateMillis: Long = Formatters.localDateToMillis(LocalDate.now()),
+    val note: String = "",
+    val availableCategories: List<CategoryUiModel> = emptyList(),
+    val amountError: String? = null,
+    val descriptionError: String? = null,
+    val categoryError: String? = null,
+    val savedSuccess: Boolean = false
+)
 
+class AddEditTransactionViewModel(
+    private val transactionRepository: TransactionRepository,
+    private val categoryRepository: CategoryRepository
+) : ViewModel() {
+
+    private val draft = MutableStateFlow(TransactionFormDraft())
     private var initializedKey: String? = null
 
+    init {
+        viewModelScope.launch {
+            categoryRepository.ensureDefaultCategoriesSeeded()
+        }
+    }
+
+    val uiState: StateFlow<AddEditTransactionUiState> = combine(
+        draft,
+        categoryRepository.observeAll()
+    ) { currentDraft, allCategories ->
+        val categoriesForType = allCategories
+            .filter { it.type == currentDraft.type }
+            .map { it.toUiModel() }
+
+        val resolvedCategoryId = currentDraft.selectedCategoryId
+            ?.takeIf { selectedId -> categoriesForType.any { it.id == selectedId } }
+            ?: categoriesForType.firstOrNull()?.id
+
+        AddEditTransactionUiState(
+            isLoading = currentDraft.isLoading,
+            isSaving = currentDraft.isSaving,
+            transactionNotFound = currentDraft.transactionNotFound,
+            isEditMode = currentDraft.isEditMode,
+            transactionId = currentDraft.transactionId,
+            type = currentDraft.type,
+            amountText = currentDraft.amountText,
+            description = currentDraft.description,
+            selectedCategoryId = resolvedCategoryId,
+            dateMillis = currentDraft.dateMillis,
+            note = currentDraft.note,
+            availableCategories = categoriesForType,
+            amountError = currentDraft.amountError,
+            descriptionError = currentDraft.descriptionError,
+            categoryError = currentDraft.categoryError,
+            savedSuccess = currentDraft.savedSuccess
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AddEditTransactionUiState()
+    )
+
     fun initialize(transactionId: Long?, initialTypeName: String?) {
-        val key = "${transactionId}_${initialTypeName}"
+        val key = "${transactionId}_$initialTypeName"
         if (initializedKey == key) return
         initializedKey = key
 
-        val existing = transactionId?.let { id ->
-            SampleFinanceData.sampleTransactions.firstOrNull { it.id == id }
-        }
-        if (existing != null) {
-            val categoriesForType = categoriesFor(existing.type)
-            _uiState.value = AddEditTransactionUiState(
+        if (transactionId != null) {
+            draft.value = TransactionFormDraft(
+                isLoading = true,
                 isEditMode = true,
-                transactionId = existing.id,
-                type = existing.type,
-                amountText = existing.amount.toLong().toString(),
-                description = existing.description,
-                selectedCategoryId = existing.category.id,
-                dateMillis = existing.dateMillis,
-                note = existing.note,
-                availableCategories = categoriesForType
+                transactionId = transactionId
             )
+            viewModelScope.launch {
+                val existing = transactionRepository.getById(transactionId)
+                if (existing != null) {
+                    draft.value = TransactionFormDraft(
+                        isLoading = false,
+                        isEditMode = true,
+                        transactionId = existing.id,
+                        type = existing.type,
+                        amountText = formatEditableAmount(existing.amount),
+                        description = existing.description,
+                        selectedCategoryId = existing.category.id,
+                        dateMillis = existing.dateMillis,
+                        note = existing.note
+                    )
+                } else {
+                    draft.value = TransactionFormDraft(
+                        isLoading = false,
+                        transactionNotFound = true,
+                        isEditMode = true,
+                        transactionId = transactionId
+                    )
+                }
+            }
         } else {
             val initialType = initialTypeName
                 ?.let { runCatching { TransactionType.valueOf(it) }.getOrNull() }
                 ?: TransactionType.EXPENSE
-            val categoriesForType = categoriesFor(initialType)
-            _uiState.value = AddEditTransactionUiState(
+            draft.value = TransactionFormDraft(
                 isEditMode = false,
-                type = initialType,
-                selectedCategoryId = categoriesForType.first().id,
-                availableCategories = categoriesForType
+                type = initialType
             )
         }
     }
 
     fun selectType(type: TransactionType) {
-        val categories = categoriesFor(type)
-        _uiState.update {
+        draft.update {
             it.copy(
                 type = type,
-                availableCategories = categories,
-                selectedCategoryId = categories.first().id
+                selectedCategoryId = null,
+                categoryError = null
             )
         }
     }
 
     fun updateAmount(value: String) {
-        val cleaned = value.filter { it.isDigit() || it == '.' || it == ',' }
-        _uiState.update { it.copy(amountText = cleaned, amountError = null) }
+        val sanitized = sanitizeAmountInput(value)
+        draft.update { it.copy(amountText = sanitized, amountError = null) }
     }
 
     fun updateDescription(value: String) {
-        _uiState.update { it.copy(description = value, descriptionError = null) }
+        draft.update { it.copy(description = value, descriptionError = null) }
     }
 
     fun selectCategory(categoryId: Long) {
-        _uiState.update { it.copy(selectedCategoryId = categoryId) }
+        draft.update { it.copy(selectedCategoryId = categoryId, categoryError = null) }
     }
 
     fun updateDateMillis(dateMillis: Long) {
-        _uiState.update { it.copy(dateMillis = dateMillis) }
+        draft.update { it.copy(dateMillis = dateMillis) }
     }
 
     fun updateNote(value: String) {
-        _uiState.update { it.copy(note = value) }
+        val capped = if (value.length <= MAX_NOTE_LENGTH) value else value.take(MAX_NOTE_LENGTH)
+        draft.update { it.copy(note = capped) }
     }
 
-    fun validateAndSavePreview() {
-        val current = _uiState.value
-        val parsedAmount = current.amountText.replace(",", ".").toDoubleOrNull()
-        val amountError = if (parsedAmount == null || parsedAmount <= 0.0) {
-            "Ingresa un monto válido mayor a 0"
-        } else {
-            null
+    fun saveTransaction() {
+        val currentUi = uiState.value
+        if (currentUi.isLoading || currentUi.isSaving || currentUi.transactionNotFound) return
+
+        val parsedAmount = currentUi.amountText.replace(",", ".").toDoubleOrNull()
+        val amountError = when {
+            currentUi.amountText.isBlank() -> "Ingresa una cantidad"
+            parsedAmount == null || !parsedAmount.isFinite() || parsedAmount <= 0.0 ->
+                "Ingresa un monto válido mayor a 0"
+            parsedAmount > MAX_TRANSACTION_AMOUNT ->
+                "El monto supera el límite permitido"
+            else -> null
         }
-        val descriptionError = if (current.description.isBlank()) {
-            "Ingresa una descripción"
+
+        val trimmedDescription = currentUi.description.trim()
+        val descriptionError = when {
+            trimmedDescription.isBlank() -> "Ingresa una descripción"
+            trimmedDescription.length < MIN_DESCRIPTION_LENGTH ->
+                "La descripción debe tener al menos $MIN_DESCRIPTION_LENGTH caracteres"
+            trimmedDescription.length > MAX_DESCRIPTION_LENGTH ->
+                "La descripción no puede superar $MAX_DESCRIPTION_LENGTH caracteres"
+            else -> null
+        }
+
+        val categoryId = currentUi.selectedCategoryId
+        val isCategoryValid = categoryId != null &&
+            currentUi.availableCategories.any { it.id == categoryId }
+        val categoryError = if (!isCategoryValid) {
+            "Selecciona una categoría válida"
         } else {
             null
         }
 
-        if (amountError != null || descriptionError != null) {
-            _uiState.update {
+        if (
+            amountError != null ||
+            descriptionError != null ||
+            categoryError != null ||
+            parsedAmount == null ||
+            categoryId == null
+        ) {
+            draft.update {
                 it.copy(
                     amountError = amountError,
-                    descriptionError = descriptionError
+                    descriptionError = descriptionError,
+                    categoryError = categoryError
                 )
             }
             return
         }
 
-        _uiState.update { it.copy(savedSuccess = true) }
+        draft.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            transactionRepository.insertTransaction(
+                id = currentUi.transactionId ?: 0L,
+                description = trimmedDescription,
+                amount = parsedAmount,
+                type = currentUi.type,
+                categoryId = categoryId,
+                dateMillis = currentUi.dateMillis,
+                note = currentUi.note.trim()
+            )
+            draft.update { it.copy(isSaving = false, savedSuccess = true) }
+        }
+    }
+
+    fun deleteTransaction() {
+        val currentUi = uiState.value
+        val id = currentUi.transactionId ?: return
+        if (!currentUi.isEditMode || currentUi.isSaving) return
+        draft.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            transactionRepository.deleteTransaction(id)
+            draft.update { it.copy(isSaving = false, savedSuccess = true) }
+        }
     }
 
     fun consumeSavedEvent() {
-        _uiState.update { it.copy(savedSuccess = false) }
+        draft.update { it.copy(savedSuccess = false) }
     }
 
-    private fun categoriesFor(type: TransactionType): List<CategoryUiModel> {
-        return when (type) {
-            TransactionType.EXPENSE -> SampleFinanceData.expenseCategories
-            TransactionType.INCOME -> SampleFinanceData.incomeCategories
+    companion object {
+        const val MIN_DESCRIPTION_LENGTH = 2
+        const val MAX_DESCRIPTION_LENGTH = 80
+        const val MAX_NOTE_LENGTH = 250
+        const val MAX_INTEGER_DIGITS = 12
+        const val MAX_DECIMAL_DIGITS = 2
+        const val MAX_TRANSACTION_AMOUNT = 999_999_999_999.99
+
+        internal fun sanitizeAmountInput(raw: String): String {
+            val normalized = raw.replace(',', '.')
+            val builder = StringBuilder()
+            var hasDecimalSeparator = false
+            var integerDigits = 0
+            var decimalDigits = 0
+
+            for (ch in normalized) {
+                when {
+                    ch.isDigit() -> {
+                        if (!hasDecimalSeparator) {
+                            if (integerDigits < MAX_INTEGER_DIGITS) {
+                                builder.append(ch)
+                                integerDigits++
+                            }
+                        } else if (decimalDigits < MAX_DECIMAL_DIGITS) {
+                            builder.append(ch)
+                            decimalDigits++
+                        }
+                    }
+                    ch == '.' && !hasDecimalSeparator -> {
+                        if (builder.isEmpty()) {
+                            builder.append("0")
+                            integerDigits = 1
+                        }
+                        builder.append('.')
+                        hasDecimalSeparator = true
+                    }
+                }
+            }
+            return builder.toString()
+        }
+
+        internal fun formatEditableAmount(amount: Double): String {
+            return BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
         }
     }
 }

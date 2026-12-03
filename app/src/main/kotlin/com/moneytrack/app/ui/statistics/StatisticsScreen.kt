@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +35,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moneytrack.app.domain.model.CurrencyCode
+import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.CategoryIconBadge
 import com.moneytrack.app.ui.components.ExpenseDonutChart
 import com.moneytrack.app.ui.components.ExpenseEvolutionLineChart
@@ -56,7 +59,7 @@ import kotlin.math.abs
 fun StatisticsScreen(
     currency: CurrencyCode,
     modifier: Modifier = Modifier,
-    viewModel: StatisticsViewModel = viewModel()
+    viewModel: StatisticsViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     StatisticsContent(
@@ -144,7 +147,12 @@ internal fun StatisticsContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
                             text = "Balance del período",
                             style = MaterialTheme.typography.bodyMedium,
@@ -154,19 +162,38 @@ internal fun StatisticsContent(
                             text = Formatters.formatCurrency(uiState.balance, currency, showPositiveSign = true),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = if (uiState.balance >= 0) financeColors.income else financeColors.expense
+                            color = if (uiState.balance >= 0) financeColors.income else financeColors.expense,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    val delta = uiState.expenseChangePercentVsPrevious
-                    val isReduction = delta <= 0
-                    val deltaColor = if (isReduction) financeColors.income else financeColors.expense
-                    val deltaText = String.format(
-                        Locale.US,
-                        "%s%.1f%% vs mes ant.",
-                        if (delta > 0) "+" else "-",
-                        abs(delta)
-                    )
+                    val (deltaColor, deltaText) = when {
+                        !uiState.hasPreviousMonthComparison && uiState.currentMonthExpense > 0.0 -> {
+                            financeColors.expense to "Sin gastos mes ant."
+                        }
+                        !uiState.hasPreviousMonthComparison -> {
+                            MaterialTheme.colorScheme.onSurfaceVariant to "Sin cambios"
+                        }
+                        uiState.expenseChangePercentVsPrevious > 0.0 -> {
+                            financeColors.expense to String.format(
+                                Locale.US,
+                                "+%.1f%% vs mes ant.",
+                                abs(uiState.expenseChangePercentVsPrevious)
+                            )
+                        }
+                        uiState.expenseChangePercentVsPrevious < 0.0 -> {
+                            financeColors.income to String.format(
+                                Locale.US,
+                                "-%.1f%% vs mes ant.",
+                                abs(uiState.expenseChangePercentVsPrevious)
+                            )
+                        }
+                        else -> {
+                            MaterialTheme.colorScheme.onSurfaceVariant to "0.0% vs mes ant."
+                        }
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = deltaColor.copy(alpha = 0.14f)
@@ -206,12 +233,17 @@ internal fun StatisticsContent(
         }
 
         item {
-            SectionHeader(title = "Evolución mensual de gastos")
+            val evolutionTitle = if (uiState.selectedPeriod == StatisticsPeriod.THIS_MONTH) {
+                "Evolución semanal de gastos"
+            } else {
+                "Evolución mensual de gastos"
+            }
+            SectionHeader(title = evolutionTitle)
         }
         item {
             ChartCardContainer {
                 ExpenseEvolutionLineChart(
-                    points = uiState.monthlySeries,
+                    points = uiState.expenseEvolutionSeries,
                     currency = currency
                 )
             }
@@ -242,45 +274,121 @@ internal fun StatisticsContent(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    uiState.expenseSlices.take(5).forEach { slice ->
-                        val catColor = Color(slice.category.colorHex)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                    if (uiState.expenseSlices.isEmpty()) {
+                        Text(
+                            text = "No hay gastos registrados en este período.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        uiState.expenseSlices.forEach { slice ->
+                            val catColor = Color(slice.category.colorHex)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    CategoryIconBadge(
-                                        category = slice.category,
-                                        size = 34.dp,
-                                        iconSize = 18.dp
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CategoryIconBadge(
+                                            category = slice.category,
+                                            size = 34.dp,
+                                            iconSize = 18.dp
+                                        )
+                                        Text(
+                                            text = slice.category.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Text(
-                                        text = slice.category.name,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
+                                        text = "${Formatters.formatCurrency(slice.amount, currency)} (${String.format(Locale.US, "%.1f%%", slice.percentage)})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Text(
-                                    text = "${Formatters.formatCurrency(slice.amount, currency)} (${String.format(Locale.US, "%.1f%%", slice.percentage)})",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                LinearProgressIndicator(
+                                    progress = { (slice.percentage / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(999.dp)),
+                                    color = catColor,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    strokeCap = StrokeCap.Round
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { (slice.percentage / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
-                                color = catColor,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                strokeCap = StrokeCap.Round
-                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (uiState.monthlySeries.isNotEmpty()) {
+            item {
+                SectionHeader(title = "Detalle mensual")
+            }
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        uiState.monthlySeries.reversed().forEachIndexed { index, point ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = point.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(0.9f)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1.4f),
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Ing: ${Formatters.formatCompactCurrency(point.income, currency)} • Gas: ${Formatters.formatCompactCurrency(point.expense, currency)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Balance: ${
+                                            Formatters.formatCurrency(
+                                                amount = point.balance,
+                                                currency = currency,
+                                                showPositiveSign = true
+                                            )
+                                        }",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (point.balance >= 0) financeColors.income else financeColors.expense
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -318,7 +426,10 @@ private fun StatisticsScreenPreview() {
             uiState = StatisticsUiState(
                 totalIncome = totalIncome,
                 totalExpense = totalExpense,
-                balance = totalIncome - totalExpense
+                balance = totalIncome - totalExpense,
+                monthlySeries = SampleFinanceData.monthlySeries,
+                expenseEvolutionSeries = SampleFinanceData.monthlySeries,
+                expenseSlices = SampleFinanceData.expenseSlices
             ),
             currency = CurrencyCode.COP,
             onPeriodSelect = {}
