@@ -1,5 +1,6 @@
 package com.moneytrack.app.ui.statistics
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
@@ -10,16 +11,20 @@ import com.moneytrack.app.ui.model.CategoryExpenseSlice
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.MonthlyComparisonPoint
 import com.moneytrack.app.ui.model.StatisticsPeriod
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+@Immutable
 data class StatisticsUiState(
     val selectedPeriod: StatisticsPeriod = StatisticsPeriod.LAST_6_MONTHS,
     val totalIncome: Double = 0.0,
@@ -37,7 +42,8 @@ data class StatisticsUiState(
 )
 
 class StatisticsViewModel(
-    transactionRepository: TransactionRepository
+    transactionRepository: TransactionRepository,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(StatisticsPeriod.LAST_6_MONTHS)
@@ -160,11 +166,13 @@ class StatisticsViewModel(
             expenseEvolutionSeries = expenseEvolutionSeries,
             expenseSlices = slices
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = StatisticsUiState()
-    )
+    }
+        .flowOn(computeDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = StatisticsUiState()
+        )
 
     fun selectPeriod(period: StatisticsPeriod) {
         selectedPeriod.value = period

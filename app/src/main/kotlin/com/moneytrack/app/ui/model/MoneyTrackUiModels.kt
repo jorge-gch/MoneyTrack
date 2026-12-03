@@ -1,7 +1,9 @@
 package com.moneytrack.app.ui.model
 
+import androidx.compose.runtime.Immutable
 import com.moneytrack.app.domain.model.TransactionType
 
+@Immutable
 data class CategoryUiModel(
     val id: Long,
     val name: String,
@@ -11,6 +13,7 @@ data class CategoryUiModel(
     val isDefault: Boolean = false
 )
 
+@Immutable
 data class TransactionUiModel(
     val id: Long,
     val description: String,
@@ -28,6 +31,7 @@ enum class BudgetAlertLevel {
     EXCEEDED_100
 }
 
+@Immutable
 data class BudgetUiModel(
     val id: Long,
     val category: CategoryUiModel?, // null = presupuesto general mensual
@@ -52,7 +56,7 @@ data class BudgetUiModel(
         get() = progressRatio.toFloat().coerceIn(0f, 1f)
 
     val percentageInt: Int
-        get() = (progressRatio * 100.0 + 1e-9).toInt()
+        get() = ((progressRatio * 100.0) + 1e-9).toInt()
 
     val alertLevel: BudgetAlertLevel
         get() = when {
@@ -63,6 +67,7 @@ data class BudgetUiModel(
         }
 }
 
+@Immutable
 data class MonthlyComparisonPoint(
     val label: String,
     val income: Double,
@@ -72,6 +77,7 @@ data class MonthlyComparisonPoint(
         get() = income - expense
 }
 
+@Immutable
 data class CategoryExpenseSlice(
     val category: CategoryUiModel,
     val amount: Double,

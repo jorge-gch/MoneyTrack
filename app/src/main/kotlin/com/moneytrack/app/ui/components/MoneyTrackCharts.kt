@@ -91,7 +91,9 @@ fun ExpenseDonutChart(
                     val gapDegrees = if (slices.size > 1) 2.5f else 0f
                     slices.forEach { slice ->
                         val ratio = (slice.amount / totalAmount).toFloat()
-                        val sweep = (ratio * 360f - gapDegrees).coerceAtLeast(1f)
+                        val rawSweep = ratio * 360f
+                        val effectiveGap = if (rawSweep > gapDegrees * 2f) gapDegrees else 0f
+                        val sweep = (rawSweep - effectiveGap).coerceAtLeast(0.5f)
                         drawArc(
                             color = Color(slice.category.colorHex),
                             startAngle = startAngle,
@@ -101,7 +103,7 @@ fun ExpenseDonutChart(
                             size = arcSize,
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
                         )
-                        startAngle += ratio * 360f
+                        startAngle += rawSweep
                     }
                 }
             }

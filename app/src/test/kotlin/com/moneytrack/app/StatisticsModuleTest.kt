@@ -104,7 +104,10 @@ class StatisticsModuleTest {
             note = ""
         )
 
-        val vm = StatisticsViewModel(transactionRepository)
+        val vm = StatisticsViewModel(
+            transactionRepository = transactionRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         // Default: LAST_6_MONTHS
@@ -154,7 +157,10 @@ class StatisticsModuleTest {
     @Test
     fun handlesEmptyPreviousMonthAndReactiveDeletion() = runTest {
         val today = LocalDate.now()
-        val vm = StatisticsViewModel(transactionRepository)
+        val vm = StatisticsViewModel(
+            transactionRepository = transactionRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         assertFalse(vm.uiState.value.hasPreviousMonthComparison)

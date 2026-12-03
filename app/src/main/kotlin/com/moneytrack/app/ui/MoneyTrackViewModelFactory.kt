@@ -67,6 +67,7 @@ object MoneyTrackViewModelFactory {
             val app = this[APPLICATION_KEY] as MoneyTrackApp
             val container = app.container
             SettingsViewModel(
+                preferencesRepository = container.preferencesRepository,
                 clearAllUserDataAction = { container.clearAllUserData() }
             )
         }

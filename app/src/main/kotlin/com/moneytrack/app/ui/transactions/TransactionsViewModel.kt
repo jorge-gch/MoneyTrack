@@ -1,5 +1,6 @@
 package com.moneytrack.app.ui.transactions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
@@ -9,10 +10,13 @@ import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,6 +45,7 @@ private data class TransactionFilterParams(
     val sortOption: TransactionSortOption = TransactionSortOption.DATE_DESC
 )
 
+@Immutable
 data class TransactionsUiState(
     val allTransactions: List<TransactionUiModel> = emptyList(),
     val filteredTransactions: List<TransactionUiModel> = emptyList(),
@@ -71,7 +76,8 @@ data class TransactionsUiState(
 
 class TransactionsViewModel(
     private val transactionRepository: TransactionRepository,
-    categoryRepository: CategoryRepository
+    categoryRepository: CategoryRepository,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val filterParams = MutableStateFlow(TransactionFilterParams())
@@ -167,11 +173,13 @@ class TransactionsViewModel(
             filteredBalance = income - expense,
             statusMessage = statusMessage
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TransactionsUiState()
-    )
+    }
+        .flowOn(computeDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TransactionsUiState()
+        )
 
     fun updateSearchQuery(query: String) {
         filterParams.update { it.copy(searchQuery = query) }

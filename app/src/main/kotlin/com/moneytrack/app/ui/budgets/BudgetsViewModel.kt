@@ -1,5 +1,6 @@
 package com.moneytrack.app.ui.budgets
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
@@ -12,12 +13,15 @@ import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.transactions.AddEditTransactionViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,6 +40,7 @@ private data class BudgetsDraftState(
     val statusMessage: String? = null
 )
 
+@Immutable
 data class BudgetsUiState(
     val selectedMonth: Int = LocalDate.now().monthValue,
     val selectedYear: Int = LocalDate.now().year,
@@ -86,7 +91,8 @@ data class BudgetsUiState(
 class BudgetsViewModel(
     private val budgetRepository: BudgetRepository,
     transactionRepository: TransactionRepository,
-    categoryRepository: CategoryRepository
+    categoryRepository: CategoryRepository,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val draftState = MutableStateFlow(BudgetsDraftState())
@@ -142,11 +148,13 @@ class BudgetsViewModel(
             isProcessing = draft.isProcessing,
             statusMessage = draft.statusMessage
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BudgetsUiState()
-    )
+    }
+        .flowOn(computeDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = BudgetsUiState()
+        )
 
     fun previousMonth() {
         draftState.update { state ->

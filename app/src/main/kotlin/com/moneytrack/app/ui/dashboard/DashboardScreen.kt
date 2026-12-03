@@ -25,12 +25,14 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +56,7 @@ import com.moneytrack.app.ui.components.MetricSummaryCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.components.TransactionItemCard
 import com.moneytrack.app.ui.model.Formatters
+import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
 
 @Composable
@@ -62,6 +66,7 @@ fun DashboardScreen(
     onTransactionClick: (Long) -> Unit,
     onViewAllTransactionsClick: () -> Unit,
     onViewBudgetsClick: () -> Unit,
+    onViewStatisticsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
 ) {
@@ -73,6 +78,7 @@ fun DashboardScreen(
         onTransactionClick = onTransactionClick,
         onViewAllTransactionsClick = onViewAllTransactionsClick,
         onViewBudgetsClick = onViewBudgetsClick,
+        onViewStatisticsClick = onViewStatisticsClick,
         modifier = modifier
     )
 }
@@ -85,6 +91,7 @@ internal fun DashboardContent(
     onTransactionClick: (Long) -> Unit,
     onViewAllTransactionsClick: () -> Unit,
     onViewBudgetsClick: () -> Unit,
+    onViewStatisticsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val financeColors = MoneyTrackTheme.financeColors
@@ -169,8 +176,8 @@ internal fun DashboardContent(
         item {
             SectionHeader(
                 title = "Resumen visual de gastos",
-                actionLabel = "Presupuestos",
-                onActionClick = onViewBudgetsClick
+                actionLabel = "Estadísticas",
+                onActionClick = onViewStatisticsClick
             )
         }
 
@@ -189,17 +196,90 @@ internal fun DashboardContent(
             }
         }
 
-        if (uiState.highlightedBudgets.isNotEmpty()) {
+        item {
+            SectionHeader(
+                title = "Resumen de presupuestos",
+                actionLabel = if (uiState.highlightedBudgets.isNotEmpty()) "Ver todos" else "Configurar",
+                onActionClick = onViewBudgetsClick
+            )
+        }
+
+        if (uiState.activeBudgetAlertsCount > 0) {
             item {
-                SectionHeader(
-                    title = "Estado de presupuestos",
-                    actionLabel = "Ver todos",
-                    onActionClick = onViewBudgetsClick
-                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = financeColors.warning.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, financeColors.warning.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.WarningAmber,
+                            contentDescription = "Alerta de presupuestos",
+                            tint = financeColors.warning,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (uiState.activeBudgetAlertsCount == 1) {
+                                "Tienes 1 presupuesto en nivel de alerta este mes."
+                            } else {
+                                "Tienes ${uiState.activeBudgetAlertsCount} presupuestos en nivel de alerta este mes."
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
+        }
+
+        if (uiState.highlightedBudgets.isEmpty()) {
             item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Sin presupuestos este mes",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Define límites mensuales para controlar tus gastos automáticamente.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(onClick = onViewBudgetsClick) {
+                            Text("Crear")
+                        }
+                    }
+                }
+            }
+        } else {
+            items(uiState.highlightedBudgets, key = { it.id }) { budget ->
                 BudgetProgressCard(
-                    budget = uiState.highlightedBudgets.first(),
+                    budget = budget,
                     currency = currency,
                     onClick = onViewBudgetsClick
                 )
@@ -291,7 +371,9 @@ private fun TotalBalanceHeroCard(
                     text = Formatters.formatCurrency(totalBalance, currency),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = onPrimary
+                    color = onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
@@ -318,7 +400,9 @@ private fun TotalBalanceHeroCard(
                             }",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = onPrimary
+                            color = onPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -396,7 +480,8 @@ private fun DashboardScreenLightPreview() {
             onAddTransactionClick = {},
             onTransactionClick = {},
             onViewAllTransactionsClick = {},
-            onViewBudgetsClick = {}
+            onViewBudgetsClick = {},
+            onViewStatisticsClick = {}
         )
     }
 }
@@ -411,13 +496,14 @@ private fun DashboardScreenDarkPreview() {
             onAddTransactionClick = {},
             onTransactionClick = {},
             onViewAllTransactionsClick = {},
-            onViewBudgetsClick = {}
+            onViewBudgetsClick = {},
+            onViewStatisticsClick = {}
         )
     }
 }
 
 private fun previewDashboardState(): DashboardUiState {
-    val transactions = com.moneytrack.app.ui.model.SampleFinanceData.sampleTransactions
+    val transactions = SampleFinanceData.sampleTransactions
     val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
     val expense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
     return DashboardUiState(
@@ -427,7 +513,8 @@ private fun previewDashboardState(): DashboardUiState {
         monthlyExpense = expense,
         monthlyBalance = income - expense,
         recentTransactions = transactions.take(5),
-        expenseSummarySlices = com.moneytrack.app.ui.model.SampleFinanceData.expenseSlices.take(4),
-        highlightedBudgets = com.moneytrack.app.ui.model.SampleFinanceData.sampleBudgets.take(3)
+        expenseSummarySlices = SampleFinanceData.expenseSlices.take(4),
+        highlightedBudgets = SampleFinanceData.sampleBudgets.take(3),
+        activeBudgetAlertsCount = 3
     )
 }

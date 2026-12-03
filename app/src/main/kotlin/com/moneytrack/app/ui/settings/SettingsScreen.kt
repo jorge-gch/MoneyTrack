@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
 import com.moneytrack.app.ui.components.SectionHeader
+import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
 
 @Composable
@@ -120,10 +122,18 @@ internal fun SettingsContent(
                                 onClick = { onSelectCurrency(currency) }
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = currency.displayName,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                            Column {
+                                Text(
+                                    text = currency.displayName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Ejemplo: ${Formatters.formatCurrency(1_250_000.0, currency)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -138,20 +148,43 @@ internal fun SettingsContent(
 
     if (uiState.showClearDataDialog) {
         AlertDialog(
-            onDismissRequest = onDismissClearDataDialog,
-            title = { Text("Eliminar todos los datos") },
+            onDismissRequest = {
+                if (!uiState.isClearingData) onDismissClearDataDialog()
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = financeColors.expense
+                )
+            },
+            title = {
+                Text(
+                    text = "Eliminar todos los datos",
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Text(
-                    "Se eliminarán todas tus transacciones, presupuestos y categorías personalizadas almacenadas en el dispositivo. Esta acción no se puede deshacer."
+                    "Se eliminarán todas tus transacciones, presupuestos y categorías personalizadas almacenadas en el dispositivo. Se conservarán únicamente las categorías predeterminadas. Esta acción no se puede deshacer."
                 )
             },
             confirmButton = {
-                TextButton(onClick = onConfirmClearData) {
-                    Text("Eliminar todo", color = financeColors.expense)
+                TextButton(
+                    onClick = onConfirmClearData,
+                    enabled = !uiState.isClearingData
+                ) {
+                    Text(
+                        text = if (uiState.isClearingData) "Eliminando..." else "Eliminar todo",
+                        color = financeColors.expense
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissClearDataDialog) {
+                TextButton(
+                    onClick = onDismissClearDataDialog,
+                    enabled = !uiState.isClearingData
+                ) {
                     Text("Cancelar")
                 }
             }
@@ -214,8 +247,13 @@ internal fun SettingsContent(
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium
                                     )
+                                    val themeSubtitle = when (uiState.themeMode) {
+                                        ThemeMode.SYSTEM -> "Automático según el sistema"
+                                        ThemeMode.LIGHT -> "Tema claro activo"
+                                        ThemeMode.DARK -> "Tema oscuro activo"
+                                    }
                                     Text(
-                                        text = "Tema claro u oscuro",
+                                        text = themeSubtitle,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -289,7 +327,7 @@ internal fun SettingsContent(
                         SettingsInfoRow(
                             icon = Icons.Outlined.Info,
                             title = "MoneyTrack",
-                            subtitle = "Versión ${uiState.appVersion}"
+                            subtitle = "Versión ${uiState.appVersion} • Gestor financiero personal"
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                         SettingsInfoRow(

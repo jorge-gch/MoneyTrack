@@ -185,7 +185,11 @@ class TransactionsModuleTest {
             note = "Recarga tarjeta"
         )
 
-        val vm = TransactionsViewModel(transactionRepository, categoryRepository)
+        val vm = TransactionsViewModel(
+            transactionRepository = transactionRepository,
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         // Default state: all 3 sorted by DATE_DESC
@@ -255,11 +259,67 @@ class TransactionsModuleTest {
     }
 
     @Test
+    fun exactDateFilterUsesUtcDatePickerMillisAndSupportsNegativeBalance() = runTest {
+        val targetDay = LocalDate.of(2026, 10, 14)
+        val otherDay = LocalDate.of(2026, 10, 15)
+
+        transactionRepository.insertTransaction(
+            description = "Ingreso pequeño",
+            amount = 100_000.0,
+            type = TransactionType.INCOME,
+            categoryId = categoryRepository.incomeSalaryId,
+            dateMillis = Formatters.localDateToMillis(targetDay),
+            note = ""
+        )
+        transactionRepository.insertTransaction(
+            description = "Gasto mayor",
+            amount = 250_000.0,
+            type = TransactionType.EXPENSE,
+            categoryId = categoryRepository.expenseFoodId,
+            dateMillis = Formatters.localDateToMillis(targetDay),
+            note = ""
+        )
+        transactionRepository.insertTransaction(
+            description = "Otro día",
+            amount = 50_000.0,
+            type = TransactionType.EXPENSE,
+            categoryId = categoryRepository.expenseTransportId,
+            dateMillis = Formatters.localDateToMillis(otherDay),
+            note = ""
+        )
+
+        val vm = TransactionsViewModel(
+            transactionRepository = transactionRepository,
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
+        )
+        val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
+
+        // Select month first, then selecting an exact date clears the month filter
+        vm.selectMonthYear(10, 2026)
+        assertEquals(3, vm.uiState.value.filteredTransactions.size)
+
+        val utcMidnight = targetDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val localDayMillis = Formatters.utcDatePickerMillisToLocalMillis(utcMidnight)
+        vm.selectDateFilter(localDayMillis)
+
+        assertNull(vm.uiState.value.selectedMonth)
+        assertNull(vm.uiState.value.selectedYear)
+        assertEquals(2, vm.uiState.value.filteredTransactions.size)
+        assertEquals(100_000.0, vm.uiState.value.filteredIncome, 0.0)
+        assertEquals(250_000.0, vm.uiState.value.filteredExpense, 0.0)
+        assertEquals(-150_000.0, vm.uiState.value.filteredBalance, 0.0)
+
+        collectJob.cancel()
+    }
+
+    @Test
     fun dashboardTotalsUpdateAutomaticallyAfterTransactionCrud() = runTest {
         val dashboardVm = DashboardViewModel(
             transactionRepository = transactionRepository,
             budgetRepository = budgetRepository,
-            categoryRepository = categoryRepository
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
         )
         val collectJob = backgroundScope.launch(testDispatcher) { dashboardVm.uiState.collect {} }
 

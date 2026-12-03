@@ -20,29 +20,42 @@ object Formatters {
     private val fullDateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", spanishLocale)
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", spanishLocale)
 
+    private val copFormatter: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(spanishLocale).apply {
+            maximumFractionDigits = 0
+            minimumFractionDigits = 0
+        }
+    }
+
+    private val usdFormatter: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(Locale.US).apply {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 2
+        }
+    }
+
+    private val eurFormatter: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(Locale.GERMANY).apply {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 2
+        }
+    }
+
     fun formatCurrency(
         amount: Double,
         currency: CurrencyCode,
         showPositiveSign: Boolean = false
     ): String {
         val formatter = when (currency) {
-            CurrencyCode.COP -> NumberFormat.getNumberInstance(spanishLocale).apply {
-                maximumFractionDigits = 0
-                minimumFractionDigits = 0
-            }
-            CurrencyCode.USD -> NumberFormat.getNumberInstance(Locale.US).apply {
-                maximumFractionDigits = 2
-                minimumFractionDigits = 2
-            }
-            CurrencyCode.EUR -> NumberFormat.getNumberInstance(Locale.GERMANY).apply {
-                maximumFractionDigits = 2
-                minimumFractionDigits = 2
-            }
-        }
+            CurrencyCode.COP -> copFormatter.get()
+            CurrencyCode.USD -> usdFormatter.get()
+            CurrencyCode.EUR -> eurFormatter.get()
+        } ?: NumberFormat.getNumberInstance(spanishLocale)
+
         val formattedNumber = formatter.format(abs(amount))
         val prefix = when {
             amount < 0 -> "-"
-            showPositiveSign && amount > 0 -> "+"
+            (showPositiveSign && amount > 0) -> "+"
             else -> ""
         }
         return "$prefix${currency.symbol}$formattedNumber"
@@ -54,7 +67,11 @@ object Formatters {
         return when {
             absValue >= 1_000_000 -> {
                 val millions = absValue / 1_000_000.0
-                val text = if (millions % 1.0 == 0.0) "${millions.toInt()}M" else String.format(Locale.US, "%.1fM", millions)
+                val text = if (millions % 1.0 == 0.0) {
+                    "${millions.toInt()}M"
+                } else {
+                    String.format(Locale.US, "%.1fM", millions)
+                }
                 "$sign${currency.symbol}$text"
             }
             absValue >= 1_000 -> {

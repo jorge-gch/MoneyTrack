@@ -4,14 +4,17 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.moneytrack.app.data.local.MoneyTrackDatabase
 import com.moneytrack.app.data.local.seed.DefaultCategoriesSeeder
+import com.moneytrack.app.data.preferences.DataStorePreferencesRepository
+import com.moneytrack.app.data.preferences.PreferencesRepository
 
 /**
  * Contenedor de dependencias de la aplicación siguiendo el patrón MVVM.
- * Expone la base de datos Room y los repositorios locales.
+ * Expone la base de datos Room, preferencias persistentes y los repositorios locales.
  */
 interface AppContainer {
     val appContext: Context
     val database: MoneyTrackDatabase
+    val preferencesRepository: PreferencesRepository
     val categoryRepository: CategoryRepository
     val transactionRepository: TransactionRepository
     val budgetRepository: BudgetRepository
@@ -26,6 +29,10 @@ class DefaultAppContainer(
 
     override val database: MoneyTrackDatabase by lazy {
         MoneyTrackDatabase.getInstance(appContext)
+    }
+
+    override val preferencesRepository: PreferencesRepository by lazy {
+        DataStorePreferencesRepository(appContext)
     }
 
     override val categoryRepository: CategoryRepository by lazy {

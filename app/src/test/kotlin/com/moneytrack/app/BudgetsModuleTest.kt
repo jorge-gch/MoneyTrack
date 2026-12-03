@@ -55,7 +55,12 @@ class BudgetsModuleTest {
 
     @Test
     fun createsGeneralAndCategoryBudgetsAndValidatesLimit() = runTest {
-        val vm = BudgetsViewModel(budgetRepository, transactionRepository, categoryRepository)
+        val vm = BudgetsViewModel(
+            budgetRepository = budgetRepository,
+            transactionRepository = transactionRepository,
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         // Empty and zero limits produce validation errors
@@ -91,7 +96,12 @@ class BudgetsModuleTest {
 
     @Test
     fun triggersVisualAlertsAt80_90_And100PercentAndUpdatesOnExpenseCrud() = runTest {
-        val vm = BudgetsViewModel(budgetRepository, transactionRepository, categoryRepository)
+        val vm = BudgetsViewModel(
+            budgetRepository = budgetRepository,
+            transactionRepository = transactionRepository,
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         val today = LocalDate.now()
@@ -208,7 +218,12 @@ class BudgetsModuleTest {
 
     @Test
     fun editsDeletesAndNavigatesBetweenMonths() = runTest {
-        val vm = BudgetsViewModel(budgetRepository, transactionRepository, categoryRepository)
+        val vm = BudgetsViewModel(
+            budgetRepository = budgetRepository,
+            transactionRepository = transactionRepository,
+            categoryRepository = categoryRepository,
+            computeDispatcher = testDispatcher
+        )
         val collectJob = backgroundScope.launch(testDispatcher) { vm.uiState.collect {} }
 
         vm.openCreateGeneralDialog()
