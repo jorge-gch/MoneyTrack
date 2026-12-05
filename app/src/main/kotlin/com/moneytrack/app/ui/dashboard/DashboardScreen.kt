@@ -284,7 +284,11 @@ internal fun DashboardContent(
                 }
             }
         } else {
-            items(uiState.highlightedBudgets, key = { it.id }) { budget ->
+            items(
+                items = uiState.highlightedBudgets,
+                key = { "budget_${it.id}" },
+                contentType = { "budget" }
+            ) { budget ->
                 BudgetProgressCard(
                     budget = budget,
                     currency = currency,
@@ -312,7 +316,11 @@ internal fun DashboardContent(
                 )
             }
         } else {
-            items(uiState.recentTransactions, key = { it.id }) { transaction ->
+            items(
+                items = uiState.recentTransactions,
+                key = { "transaction_${it.id}" },
+                contentType = { "transaction" }
+            ) { transaction ->
                 TransactionItemCard(
                     transaction = transaction,
                     currency = currency,

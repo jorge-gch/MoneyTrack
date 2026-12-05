@@ -1,4 +1,6 @@
-# MoneyTrack
+<p align="center">
+  <img src="assets/logo.png" alt="MoneyTrack" width="360" />
+</p>
 
 **MoneyTrack** is an offline-first personal finance management Android application built with **Kotlin**, **Jetpack Compose**, and **Material Design 3**. It helps users track income and expenses, set monthly general and category-based budgets with tiered alerts, manage custom categories, and analyze spending patterns with interactive charts—storing all data privately and locally on the device.
 
