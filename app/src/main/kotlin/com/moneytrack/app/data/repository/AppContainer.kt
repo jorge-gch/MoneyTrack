@@ -36,7 +36,10 @@ class DefaultAppContainer(
     }
 
     override val categoryRepository: CategoryRepository by lazy {
-        RoomCategoryRepository(database.categoryDao())
+        RoomCategoryRepository(
+            categoryDao = database.categoryDao(),
+            runInTransaction = { block -> database.withTransaction { block() } }
+        )
     }
 
     override val transactionRepository: TransactionRepository by lazy {
@@ -44,7 +47,10 @@ class DefaultAppContainer(
     }
 
     override val budgetRepository: BudgetRepository by lazy {
-        RoomBudgetRepository(database.budgetDao())
+        RoomBudgetRepository(
+            budgetDao = database.budgetDao(),
+            runInTransaction = { block -> database.withTransaction { block() } }
+        )
     }
 
     override suspend fun clearAllUserData() {

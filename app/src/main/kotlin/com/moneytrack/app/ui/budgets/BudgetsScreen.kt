@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -46,16 +47,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.BudgetProgressCard
 import com.moneytrack.app.ui.components.CategoryIconBadge
+import com.moneytrack.app.ui.components.EmptyStateCard
+import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.Formatters
@@ -137,11 +142,14 @@ internal fun BudgetsContent(
     uiState.pendingDeleteBudget?.let { budgetToDelete ->
         AlertDialog(
             onDismissRequest = onDismissDeleteDialog,
-            title = { Text("Eliminar presupuesto", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.budgets_delete_title), fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "¿Deseas eliminar \"${budgetToDelete.title}\" de ${uiState.periodLabel}? " +
-                        "Tus transacciones registradas no se verán afectadas."
+                    stringResource(
+                        R.string.budgets_delete_message,
+                        budgetToDelete.title,
+                        uiState.periodLabel
+                    )
                 )
             },
             confirmButton = {
@@ -149,12 +157,12 @@ internal fun BudgetsContent(
                     onClick = onConfirmDelete,
                     enabled = !uiState.isProcessing
                 ) {
-                    Text("Eliminar", color = financeColors.expense)
+                    Text(stringResource(R.string.action_delete), color = financeColors.expense)
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissDeleteDialog, enabled = !uiState.isProcessing) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -172,7 +180,7 @@ internal fun BudgetsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = "Nuevo presupuesto"
+                    contentDescription = stringResource(R.string.budgets_new)
                 )
             }
         }
@@ -191,25 +199,21 @@ internal fun BudgetsContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Presupuestos",
+                        text = stringResource(R.string.budgets_title),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (!uiState.isCurrentMonth) {
                         TextButton(onClick = onGoToCurrentMonth) {
-                            Text("Mes actual")
+                            Text(stringResource(R.string.budgets_current_month))
                         }
                     }
                 }
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 18.dp) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -223,7 +227,7 @@ internal fun BudgetsContent(
                             IconButton(onClick = onPreviousMonth) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                    contentDescription = "Mes anterior"
+                                    contentDescription = stringResource(R.string.budgets_previous_month)
                                 )
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,7 +237,10 @@ internal fun BudgetsContent(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Gasto del mes: ${Formatters.formatCurrency(uiState.totalMonthlyExpense, currency)}",
+                                    text = stringResource(
+                                        R.string.budgets_monthly_expense,
+                                        Formatters.formatCurrency(uiState.totalMonthlyExpense, currency)
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -241,7 +248,7 @@ internal fun BudgetsContent(
                             IconButton(onClick = onNextMonth) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = "Mes siguiente"
+                                    contentDescription = stringResource(R.string.budgets_next_month)
                                 )
                             }
                         }
@@ -256,7 +263,7 @@ internal fun BudgetsContent(
             }
 
             item {
-                SectionHeader(title = "Límite mensual general")
+                SectionHeader(title = stringResource(R.string.budgets_general_section))
             }
 
             if (uiState.generalBudget != null) {
@@ -271,11 +278,7 @@ internal fun BudgetsContent(
                 }
             } else {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                    ) {
+                    MoneyTrackCard(cornerRadius = 18.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -290,18 +293,18 @@ internal fun BudgetsContent(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Sin límite general mensual",
+                                    text = stringResource(R.string.budgets_no_general_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Define un tope total de gastos para ${uiState.periodLabel}.",
+                                    text = stringResource(R.string.budgets_no_general_subtitle, uiState.periodLabel),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             OutlinedButton(onClick = onOpenCreateGeneral) {
-                                Text("Configurar")
+                                Text(stringResource(R.string.action_configure))
                             }
                         }
                     }
@@ -309,34 +312,18 @@ internal fun BudgetsContent(
             }
 
             item {
-                SectionHeader(title = "Por categoría")
+                SectionHeader(title = stringResource(R.string.budgets_by_category_section))
             }
 
             if (uiState.categoryBudgets.isEmpty()) {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Sin presupuestos por categoría",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Toca el botón + para controlar el gasto individual de cada categoría.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Outlined.AccountBalanceWallet,
+                        title = stringResource(R.string.budgets_no_category_title),
+                        subtitle = stringResource(R.string.budgets_no_category_subtitle),
+                        actionLabel = stringResource(R.string.budgets_create_action),
+                        onActionClick = onOpenCreate
+                    )
                 }
             } else {
                 items(uiState.categoryBudgets, key = { it.id }) { budget ->
@@ -384,12 +371,12 @@ private fun BudgetAlertsSummaryCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.WarningAmber,
-                    contentDescription = "Alertas de presupuesto",
+                    contentDescription = stringResource(R.string.budgets_alerts_title),
                     tint = highlightColor,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Alertas de consumo activas",
+                    text = stringResource(R.string.budgets_alerts_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = highlightColor
@@ -401,19 +388,19 @@ private fun BudgetAlertsSummaryCard(
             ) {
                 if (uiState.exceededCount > 0) {
                     AlertCountBadge(
-                        text = "${uiState.exceededCount} excedido(s) (100%+)",
+                        text = stringResource(R.string.budgets_alert_exceeded_badge, uiState.exceededCount),
                         color = financeColors.expense
                     )
                 }
                 if (uiState.alert90Count > 0) {
                     AlertCountBadge(
-                        text = "${uiState.alert90Count} en 90%+",
+                        text = stringResource(R.string.budgets_alert_90_badge, uiState.alert90Count),
                         color = financeColors.alert
                     )
                 }
                 if (uiState.warning80Count > 0) {
                     AlertCountBadge(
-                        text = "${uiState.warning80Count} en 80%+",
+                        text = stringResource(R.string.budgets_alert_80_badge, uiState.warning80Count),
                         color = financeColors.warning
                     )
                 }
@@ -458,7 +445,11 @@ private fun BudgetEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (editing == null) "Nuevo presupuesto" else "Editar presupuesto",
+                text = if (editing == null) {
+                    stringResource(R.string.budgets_new)
+                } else {
+                    stringResource(R.string.budgets_edit)
+                },
                 fontWeight = FontWeight.SemiBold
             )
         },
@@ -468,7 +459,7 @@ private fun BudgetEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Tipo de presupuesto (${uiState.periodLabel})",
+                    text = stringResource(R.string.budgets_type_label, uiState.periodLabel),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -505,7 +496,7 @@ private fun BudgetEditorDialog(
                         FilterChip(
                             selected = uiState.draftCategoryId == null,
                             onClick = { onCategorySelect(null) },
-                            label = { Text("General mensual") }
+                            label = { Text(stringResource(R.string.budgets_general_chip)) }
                         )
                         uiState.expenseCategories.forEach { category ->
                             FilterChip(
@@ -518,7 +509,7 @@ private fun BudgetEditorDialog(
 
                     if (uiState.willUpdateExistingSlot) {
                         Text(
-                            text = "Ya existe un presupuesto para esta selección en ${uiState.periodLabel}; al guardar se actualizará su límite.",
+                            text = stringResource(R.string.budgets_existing_slot_hint, uiState.periodLabel),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -529,7 +520,7 @@ private fun BudgetEditorDialog(
                     value = uiState.draftLimitText,
                     onValueChange = onLimitChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Límite mensual (${currency.code})") },
+                    label = { Text(stringResource(R.string.budgets_limit_label, currency.code)) },
                     prefix = { Text("${currency.symbol} ") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = uiState.limitError != null,
@@ -544,7 +535,7 @@ private fun BudgetEditorDialog(
                 onClick = onConfirm,
                 enabled = !uiState.isProcessing
             ) {
-                Text("Guardar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
@@ -554,14 +545,14 @@ private fun BudgetEditorDialog(
                         onClick = onDeleteClick,
                         enabled = !uiState.isProcessing
                     ) {
-                        Text("Eliminar", color = financeColors.expense)
+                        Text(stringResource(R.string.action_delete), color = financeColors.expense)
                     }
                 }
                 TextButton(
                     onClick = onDismiss,
                     enabled = !uiState.isProcessing
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         }

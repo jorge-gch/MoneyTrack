@@ -1,5 +1,6 @@
 package com.moneytrack.app.data.local.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -10,6 +11,13 @@ import com.moneytrack.app.data.local.entity.TransactionEntity
 import com.moneytrack.app.data.local.relation.TransactionWithCategory
 import com.moneytrack.app.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
+
+data class CategoryTransactionCountRow(
+    @ColumnInfo(name = "category_id")
+    val categoryId: Long,
+    @ColumnInfo(name = "tx_count")
+    val count: Int
+)
 
 @Dao
 interface TransactionDao {
@@ -69,6 +77,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
+
+    @Query("SELECT category_id, COUNT(*) AS tx_count FROM transactions GROUP BY category_id")
+    fun observeCountsByCategory(): Flow<List<CategoryTransactionCountRow>>
 
     @Query("UPDATE transactions SET category_id = :toCategoryId WHERE category_id = :fromCategoryId")
     suspend fun reassignCategory(fromCategoryId: Long, toCategoryId: Long)

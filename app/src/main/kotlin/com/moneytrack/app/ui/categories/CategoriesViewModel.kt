@@ -1,5 +1,6 @@
 package com.moneytrack.app.ui.categories
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
@@ -46,6 +47,7 @@ private data class CategoriesDraftState(
     val statusMessage: String? = null
 )
 
+@Immutable
 data class CategoriesUiState(
     val selectedTab: TransactionType = TransactionType.EXPENSE,
     val categories: List<CategoryUiModel> = emptyList(),
@@ -77,24 +79,24 @@ data class CategoriesUiState(
 
 class CategoriesViewModel(
     private val categoryRepository: CategoryRepository,
-    private val transactionRepository: TransactionRepository
+    private val transactionRepository: TransactionRepository,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { it() }
 ) : ViewModel() {
 
     private val draftState = MutableStateFlow(CategoriesDraftState())
 
     init {
         viewModelScope.launch {
-            categoryRepository.ensureDefaultCategoriesSeeded()
+            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
     val uiState: StateFlow<CategoriesUiState> = combine(
         categoryRepository.observeAll(),
-        transactionRepository.observeAll(),
+        transactionRepository.observeTransactionCountsByCategory(),
         draftState
-    ) { categories, transactions, draft ->
+    ) { categories, countsByCategory, draft ->
         val categoryUiModels = categories.map { it.toUiModel() }
-        val countsByCategory = transactions.groupingBy { it.category.id }.eachCount()
         val editingCount = draft.editingCategory?.let { countsByCategory[it.id] ?: 0 } ?: 0
 
         CategoriesUiState(
@@ -212,16 +214,26 @@ class CategoriesViewModel(
                 colorHex = state.draftColorHex,
                 isDefault = editing?.isDefault ?: false
             )
-            categoryRepository.saveCategory(category)
-            draftState.update {
-                it.copy(
-                    selectedTab = effectiveType,
-                    isDialogOpen = false,
-                    editingCategory = null,
-                    nameError = null,
-                    isProcessing = false,
-                    statusMessage = if (editing == null) "Categoría creada" else "Categoría actualizada"
-                )
+            runCatching {
+                categoryRepository.saveCategory(category)
+            }.onSuccess {
+                draftState.update {
+                    it.copy(
+                        selectedTab = effectiveType,
+                        isDialogOpen = false,
+                        editingCategory = null,
+                        nameError = null,
+                        isProcessing = false,
+                        statusMessage = if (editing == null) "Categoría creada" else "Categoría actualizada"
+                    )
+                }
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = "No se pudo guardar la categoría"
+                    )
+                }
             }
         }
     }
@@ -235,13 +247,20 @@ class CategoriesViewModel(
         }
 
         viewModelScope.launch {
-            val associatedCount = categoryRepository.getAssociatedTransactionCount(category.id)
-            val prompt = if (associatedCount <= 0) {
-                DeleteCategoryPrompt.ConfirmSimple(category)
-            } else {
-                buildReassignPrompt(category, associatedCount)
+            runCatching {
+                val associatedCount = categoryRepository.getAssociatedTransactionCount(category.id)
+                if (associatedCount <= 0) {
+                    DeleteCategoryPrompt.ConfirmSimple(category)
+                } else {
+                    buildReassignPrompt(category, associatedCount)
+                }
+            }.onSuccess { prompt ->
+                draftState.update { it.copy(deletePrompt = prompt) }
+            }.onFailure {
+                draftState.update {
+                    it.copy(statusMessage = "No se pudo verificar la categoría")
+                }
             }
-            draftState.update { it.copy(deletePrompt = prompt) }
         }
     }
 
@@ -266,66 +285,79 @@ class CategoriesViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            when (prompt) {
-                is DeleteCategoryPrompt.ConfirmSimple -> {
-                    val deleted = categoryRepository.deleteCategory(prompt.category.id)
-                    if (deleted) {
+            runCatching {
+                when (prompt) {
+                    is DeleteCategoryPrompt.ConfirmSimple -> {
+                        val deleted = categoryRepository.deleteCategory(prompt.category.id)
+                        if (deleted) {
+                            draftState.update {
+                                it.copy(
+                                    deletePrompt = null,
+                                    isProcessing = false,
+                                    statusMessage = "Categoría \"${prompt.category.name}\" eliminada"
+                                )
+                            }
+                        } else {
+                            val currentCount = categoryRepository.getAssociatedTransactionCount(prompt.category.id)
+                            val updatedPrompt = if (currentCount > 0) {
+                                buildReassignPrompt(prompt.category, currentCount)
+                            } else {
+                                null
+                            }
+                            draftState.update {
+                                it.copy(
+                                    deletePrompt = updatedPrompt,
+                                    isProcessing = false,
+                                    statusMessage = if (updatedPrompt == null) {
+                                        "No se pudo eliminar la categoría"
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    is DeleteCategoryPrompt.ReassignTransactions -> {
+                        val targetId = prompt.selectedTargetCategoryId
+                        if (targetId == null || targetId == prompt.category.id) {
+                            draftState.update {
+                                it.copy(
+                                    isProcessing = false,
+                                    statusMessage = "Selecciona una categoría destino para reasignar"
+                                )
+                            }
+                            return@launch
+                        }
+
+                        var deleted = false
+                        runInTransaction {
+                            transactionRepository.reassignCategory(
+                                fromCategoryId = prompt.category.id,
+                                toCategoryId = targetId
+                            )
+                            deleted = categoryRepository.deleteCategory(prompt.category.id)
+                        }
                         draftState.update {
                             it.copy(
                                 deletePrompt = null,
                                 isProcessing = false,
-                                statusMessage = "Categoría \"${prompt.category.name}\" eliminada"
-                            )
-                        }
-                    } else {
-                        val currentCount = categoryRepository.getAssociatedTransactionCount(prompt.category.id)
-                        val updatedPrompt = if (currentCount > 0) {
-                            buildReassignPrompt(prompt.category, currentCount)
-                        } else {
-                            null
-                        }
-                        draftState.update {
-                            it.copy(
-                                deletePrompt = updatedPrompt,
-                                isProcessing = false,
-                                statusMessage = if (updatedPrompt == null) {
-                                    "No se pudo eliminar la categoría"
+                                statusMessage = if (deleted) {
+                                    "Se reasignaron ${prompt.associatedCount} movimientos y se eliminó \"${prompt.category.name}\""
                                 } else {
-                                    null
+                                    "No se pudo completar la eliminación de la categoría"
                                 }
                             )
                         }
                     }
                 }
-
-                is DeleteCategoryPrompt.ReassignTransactions -> {
-                    val targetId = prompt.selectedTargetCategoryId
-                    if (targetId == null || targetId == prompt.category.id) {
-                        draftState.update {
-                            it.copy(
-                                isProcessing = false,
-                                statusMessage = "Selecciona una categoría destino para reasignar"
-                            )
-                        }
-                        return@launch
-                    }
-
-                    transactionRepository.reassignCategory(
-                        fromCategoryId = prompt.category.id,
-                        toCategoryId = targetId
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        deletePrompt = null,
+                        isProcessing = false,
+                        statusMessage = "Error al eliminar la categoría"
                     )
-                    val deleted = categoryRepository.deleteCategory(prompt.category.id)
-                    draftState.update {
-                        it.copy(
-                            deletePrompt = null,
-                            isProcessing = false,
-                            statusMessage = if (deleted) {
-                                "Se reasignaron ${prompt.associatedCount} movimientos y se eliminó \"${prompt.category.name}\""
-                            } else {
-                                "No se pudo completar la eliminación de la categoría"
-                            }
-                        )
-                    }
                 }
             }
         }

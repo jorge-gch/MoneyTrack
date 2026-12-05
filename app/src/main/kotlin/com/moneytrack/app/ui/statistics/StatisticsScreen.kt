@@ -34,12 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.CategoryIconBadge
@@ -47,6 +49,7 @@ import com.moneytrack.app.ui.components.ExpenseDonutChart
 import com.moneytrack.app.ui.components.ExpenseEvolutionLineChart
 import com.moneytrack.app.ui.components.IncomeVsExpenseBarChart
 import com.moneytrack.app.ui.components.MetricSummaryCard
+import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.SampleFinanceData
@@ -86,7 +89,7 @@ internal fun StatisticsContent(
     ) {
         item {
             Text(
-                text = "Estadísticas",
+                text = stringResource(R.string.stats_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -101,10 +104,17 @@ internal fun StatisticsContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatisticsPeriod.entries.forEach { period ->
+                    val periodLabel = when (period) {
+                        StatisticsPeriod.THIS_MONTH -> stringResource(R.string.stats_period_this_month)
+                        StatisticsPeriod.LAST_3_MONTHS -> stringResource(R.string.stats_period_3_months)
+                        StatisticsPeriod.LAST_6_MONTHS -> stringResource(R.string.stats_period_6_months)
+                        StatisticsPeriod.THIS_YEAR -> stringResource(R.string.stats_period_this_year)
+                        StatisticsPeriod.ALL_TIME -> stringResource(R.string.stats_period_all_time)
+                    }
                     FilterChip(
                         selected = uiState.selectedPeriod == period,
                         onClick = { onPeriodSelect(period) },
-                        label = { Text(period.label) }
+                        label = { Text(periodLabel) }
                     )
                 }
             }
@@ -116,7 +126,7 @@ internal fun StatisticsContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MetricSummaryCard(
-                    title = "Ingresos",
+                    title = stringResource(R.string.type_incomes),
                     amountText = Formatters.formatCompactCurrency(uiState.totalIncome, currency),
                     icon = Icons.Outlined.ArrowDownward,
                     accentColor = financeColors.income,
@@ -124,7 +134,7 @@ internal fun StatisticsContent(
                     modifier = Modifier.weight(1f)
                 )
                 MetricSummaryCard(
-                    title = "Gastos",
+                    title = stringResource(R.string.type_expenses),
                     amountText = Formatters.formatCompactCurrency(uiState.totalExpense, currency),
                     icon = Icons.Outlined.ArrowUpward,
                     accentColor = financeColors.expense,
@@ -135,11 +145,7 @@ internal fun StatisticsContent(
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-            ) {
+            MoneyTrackCard(cornerRadius = 20.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -154,7 +160,7 @@ internal fun StatisticsContent(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Balance del período",
+                            text = stringResource(R.string.stats_period_balance),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -170,27 +176,28 @@ internal fun StatisticsContent(
 
                     val (deltaColor, deltaText) = when {
                         !uiState.hasPreviousMonthComparison && uiState.currentMonthExpense > 0.0 -> {
-                            financeColors.expense to "Sin gastos mes ant."
+                            financeColors.expense to stringResource(R.string.stats_no_prev_expense)
                         }
                         !uiState.hasPreviousMonthComparison -> {
-                            MaterialTheme.colorScheme.onSurfaceVariant to "Sin cambios"
+                            MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.stats_no_changes)
                         }
                         uiState.expenseChangePercentVsPrevious > 0.0 -> {
-                            financeColors.expense to String.format(
-                                Locale.US,
-                                "+%.1f%% vs mes ant.",
-                                abs(uiState.expenseChangePercentVsPrevious)
+                            financeColors.expense to stringResource(
+                                R.string.stats_vs_prev_month,
+                                String.format(Locale.US, "+%.1f%%", abs(uiState.expenseChangePercentVsPrevious))
                             )
                         }
                         uiState.expenseChangePercentVsPrevious < 0.0 -> {
-                            financeColors.income to String.format(
-                                Locale.US,
-                                "-%.1f%% vs mes ant.",
-                                abs(uiState.expenseChangePercentVsPrevious)
+                            financeColors.income to stringResource(
+                                R.string.stats_vs_prev_month,
+                                String.format(Locale.US, "-%.1f%%", abs(uiState.expenseChangePercentVsPrevious))
                             )
                         }
                         else -> {
-                            MaterialTheme.colorScheme.onSurfaceVariant to "0.0% vs mes ant."
+                            MaterialTheme.colorScheme.onSurfaceVariant to stringResource(
+                                R.string.stats_vs_prev_month,
+                                "0.0%"
+                            )
                         }
                     }
 
@@ -221,7 +228,7 @@ internal fun StatisticsContent(
         }
 
         item {
-            SectionHeader(title = "Ingresos vs Gastos")
+            SectionHeader(title = stringResource(R.string.stats_income_vs_expense))
         }
         item {
             ChartCardContainer {
@@ -234,9 +241,9 @@ internal fun StatisticsContent(
 
         item {
             val evolutionTitle = if (uiState.selectedPeriod == StatisticsPeriod.THIS_MONTH) {
-                "Evolución semanal de gastos"
+                stringResource(R.string.stats_weekly_evolution)
             } else {
-                "Evolución mensual de gastos"
+                stringResource(R.string.stats_monthly_evolution)
             }
             SectionHeader(title = evolutionTitle)
         }
@@ -250,7 +257,7 @@ internal fun StatisticsContent(
         }
 
         item {
-            SectionHeader(title = "Distribución porcentual de gastos")
+            SectionHeader(title = stringResource(R.string.stats_expense_distribution))
         }
         item {
             ChartCardContainer {
@@ -262,21 +269,17 @@ internal fun StatisticsContent(
         }
 
         item {
-            SectionHeader(title = "Categorías con mayor gasto")
+            SectionHeader(title = stringResource(R.string.stats_top_categories))
         }
         item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-            ) {
+            MoneyTrackCard(cornerRadius = 22.dp) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (uiState.expenseSlices.isEmpty()) {
                         Text(
-                            text = "No hay gastos registrados en este período.",
+                            text = stringResource(R.string.stats_no_expenses_period),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -334,14 +337,10 @@ internal fun StatisticsContent(
 
         if (uiState.monthlySeries.isNotEmpty()) {
             item {
-                SectionHeader(title = "Detalle mensual")
+                SectionHeader(title = stringResource(R.string.stats_monthly_detail))
             }
             item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 22.dp) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -349,7 +348,7 @@ internal fun StatisticsContent(
                         uiState.monthlySeries.reversed().forEachIndexed { index, point ->
                             if (index > 0) {
                                 HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                 )
                             }
                             Row(
@@ -369,20 +368,25 @@ internal fun StatisticsContent(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "Ing: ${Formatters.formatCompactCurrency(point.income, currency)} • Gas: ${Formatters.formatCompactCurrency(point.expense, currency)}",
+                                        text = stringResource(
+                                            R.string.stats_income_expense_compact,
+                                            Formatters.formatCompactCurrency(point.income, currency),
+                                            Formatters.formatCompactCurrency(point.expense, currency)
+                                        ),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Balance: ${
+                                        text = stringResource(
+                                            R.string.transactions_balance_label,
                                             Formatters.formatCurrency(
                                                 amount = point.balance,
                                                 currency = currency,
                                                 showPositiveSign = true
                                             )
-                                        }",
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (point.balance >= 0) financeColors.income else financeColors.expense
@@ -405,11 +409,7 @@ internal fun StatisticsContent(
 private fun ChartCardContainer(
     content: @Composable () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-    ) {
+    MoneyTrackCard(cornerRadius = 22.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
             content()
         }

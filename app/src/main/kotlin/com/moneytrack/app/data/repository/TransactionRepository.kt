@@ -19,6 +19,8 @@ interface TransactionRepository {
         startMillis: Long,
         endMillis: Long
     ): Flow<Double>
+    fun observeTransactionCountsByCategory(): Flow<Map<Long, Int>> =
+        observeAll().map { list -> list.groupingBy { it.category.id }.eachCount() }
     suspend fun getById(id: Long): Transaction?
     suspend fun insertTransaction(
         id: Long = 0L,
@@ -66,6 +68,12 @@ class RoomTransactionRepository(
         endMillis: Long
     ): Flow<Double> {
         return transactionDao.observeTotalByTypeInRange(type, startMillis, endMillis)
+    }
+
+    override fun observeTransactionCountsByCategory(): Flow<Map<Long, Int>> {
+        return transactionDao.observeCountsByCategory().map { rows ->
+            rows.associate { it.categoryId to it.count }
+        }
     }
 
     override suspend fun getById(id: Long): Transaction? {

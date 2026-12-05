@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.moneytrack.app.domain.model.AppLanguage
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -20,13 +21,15 @@ private val Context.moneyTrackDataStore: DataStore<Preferences> by preferencesDa
 
 data class UserPreferences(
     val currency: CurrencyCode = PreferencesConfig.DEFAULT_CURRENCY,
-    val themeMode: ThemeMode = PreferencesConfig.DEFAULT_THEME_MODE
+    val themeMode: ThemeMode = PreferencesConfig.DEFAULT_THEME_MODE,
+    val language: AppLanguage = PreferencesConfig.DEFAULT_LANGUAGE
 )
 
 interface PreferencesRepository {
     val userPreferences: Flow<UserPreferences>
     suspend fun setCurrency(currency: CurrencyCode)
     suspend fun setThemeMode(themeMode: ThemeMode)
+    suspend fun setLanguage(language: AppLanguage) {}
     suspend fun resetToDefaults()
 }
 
@@ -47,6 +50,7 @@ class DataStorePreferencesRepository(
         .map { preferences ->
             val currencyName = preferences[CURRENCY_KEY]
             val themeName = preferences[THEME_MODE_KEY]
+            val languageName = preferences[LANGUAGE_KEY]
 
             val currency = currencyName
                 ?.let { name -> runCatching { CurrencyCode.valueOf(name) }.getOrNull() }
@@ -56,9 +60,14 @@ class DataStorePreferencesRepository(
                 ?.let { name -> runCatching { ThemeMode.valueOf(name) }.getOrNull() }
                 ?: PreferencesConfig.DEFAULT_THEME_MODE
 
+            val language = languageName
+                ?.let { name -> runCatching { AppLanguage.valueOf(name) }.getOrNull() }
+                ?: PreferencesConfig.DEFAULT_LANGUAGE
+
             UserPreferences(
                 currency = currency,
-                themeMode = themeMode
+                themeMode = themeMode,
+                language = language
             )
         }
 
@@ -74,6 +83,12 @@ class DataStorePreferencesRepository(
         }
     }
 
+    override suspend fun setLanguage(language: AppLanguage) {
+        dataStore.edit { preferences ->
+            preferences[LANGUAGE_KEY] = language.name
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { preferences ->
             preferences.clear()
@@ -83,5 +98,6 @@ class DataStorePreferencesRepository(
     private companion object {
         val CURRENCY_KEY = stringPreferencesKey("currency_code")
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
+        val LANGUAGE_KEY = stringPreferencesKey("app_language")
     }
 }

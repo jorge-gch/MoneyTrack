@@ -1,6 +1,7 @@
 package com.moneytrack.app.ui.transactions
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,18 +20,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -40,11 +39,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,14 +56,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
+import com.moneytrack.app.ui.components.EmptyStateCard
+import com.moneytrack.app.ui.components.MoneyTrackCard
+import com.moneytrack.app.ui.components.MoneyTrackDatePickerDialog
 import com.moneytrack.app.ui.components.TransactionItemCard
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
@@ -88,6 +98,7 @@ fun TransactionsScreen(
         onAddTransactionClick = onAddTransactionClick,
         onTransactionClick = onTransactionClick,
         onDeleteTransaction = viewModel::deleteTransaction,
+        onUndoDelete = viewModel::undoDeleteTransaction,
         onConsumeStatusMessage = viewModel::consumeStatusMessage,
         modifier = modifier
     )
@@ -108,7 +119,8 @@ internal fun TransactionsContent(
     onTransactionClick: (Long) -> Unit,
     onDeleteTransaction: (Long) -> Unit,
     onConsumeStatusMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUndoDelete: () -> Unit = {}
 ) {
     val financeColors = MoneyTrackTheme.financeColors
     val snackbarHostState = remember { SnackbarHostState() }
@@ -122,66 +134,43 @@ internal fun TransactionsContent(
         it.id == uiState.selectedCategoryId
     }
 
-    LaunchedEffect(uiState.statusMessage) {
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(uiState.statusMessage, uiState.canUndoDelete) {
         val message = uiState.statusMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = if (uiState.canUndoDelete) undoLabel else null,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed && uiState.canUndoDelete) {
+            onUndoDelete()
+        }
         onConsumeStatusMessage()
     }
 
     if (showDatePicker) {
-        val initialUtcMillis = remember(uiState.selectedDateMillis) {
-            Formatters.localMillisToUtcDatePickerMillis(
-                uiState.selectedDateMillis ?: System.currentTimeMillis()
-            )
-        }
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialUtcMillis
+        MoneyTrackDatePickerDialog(
+            initialLocalMillis = uiState.selectedDateMillis,
+            confirmLabel = stringResource(R.string.action_apply),
+            dismissLabel = stringResource(R.string.action_cancel),
+            clearLabel = if (uiState.selectedDateMillis != null) stringResource(R.string.action_remove) else null,
+            onClear = { onDateSelect(null) },
+            onDismiss = { showDatePicker = false },
+            onDateSelected = onDateSelect
         )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val localMillis = datePickerState.selectedDateMillis
-                            ?.let(Formatters::utcDatePickerMillisToLocalMillis)
-                        onDateSelect(localMillis)
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("Aplicar")
-                }
-            },
-            dismissButton = {
-                Row {
-                    if (uiState.selectedDateMillis != null) {
-                        TextButton(
-                            onClick = {
-                                onDateSelect(null)
-                                showDatePicker = false
-                            }
-                        ) {
-                            Text("Quitar")
-                        }
-                    }
-                    TextButton(onClick = { showDatePicker = false }) {
-                        Text("Cancelar")
-                    }
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 
     pendingDeleteTransaction?.let { txToDelete ->
         AlertDialog(
             onDismissRequest = { pendingDeleteTransaction = null },
-            title = { Text("Eliminar transacción") },
+            title = { Text(stringResource(R.string.transactions_delete_title)) },
             text = {
                 Text(
-                    "¿Deseas eliminar \"${txToDelete.description}\" por " +
-                        "${Formatters.formatCurrency(txToDelete.amount, currency)}? " +
-                        "Tus totales se actualizarán automáticamente."
+                    stringResource(
+                        R.string.transactions_delete_message,
+                        txToDelete.description,
+                        Formatters.formatCurrency(txToDelete.amount, currency)
+                    )
                 )
             },
             confirmButton = {
@@ -191,12 +180,12 @@ internal fun TransactionsContent(
                         pendingDeleteTransaction = null
                     }
                 ) {
-                    Text("Eliminar", color = financeColors.expense)
+                    Text(stringResource(R.string.action_delete), color = financeColors.expense)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteTransaction = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -214,7 +203,7 @@ internal fun TransactionsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = "Agregar transacción"
+                    contentDescription = stringResource(R.string.transactions_add)
                 )
             }
         }
@@ -234,14 +223,14 @@ internal fun TransactionsContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Transacciones",
+                        text = stringResource(R.string.transactions_title),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (uiState.hasActiveFilters) {
                         TextButton(onClick = onClearFilters) {
-                            Text("Limpiar filtros")
+                            Text(stringResource(R.string.action_clear_filters))
                         }
                     }
                 }
@@ -250,7 +239,7 @@ internal fun TransactionsContent(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar por descripción, categoría o nota") },
+                    placeholder = { Text(stringResource(R.string.transactions_search_placeholder)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -262,7 +251,7 @@ internal fun TransactionsContent(
                             IconButton(onClick = { onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Limpiar búsqueda"
+                                    contentDescription = stringResource(R.string.transactions_clear_search)
                                 )
                             }
                         }
@@ -280,14 +269,25 @@ internal fun TransactionsContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TransactionTypeFilter.entries.forEach { filter ->
+                        val filterLabel = when (filter) {
+                            TransactionTypeFilter.ALL -> stringResource(R.string.type_all)
+                            TransactionTypeFilter.INCOME -> stringResource(R.string.type_incomes)
+                            TransactionTypeFilter.EXPENSE -> stringResource(R.string.type_expenses)
+                        }
                         FilterChip(
                             selected = uiState.typeFilter == filter,
                             onClick = { onTypeFilterSelect(filter) },
-                            label = { Text(filter.label) }
+                            label = { Text(filterLabel) }
                         )
                     }
 
                     Box {
+                        val activeSortLabel = when (uiState.sortOption) {
+                            TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
+                            TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
+                            TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
+                            TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
+                        }
                         FilterChip(
                             selected = uiState.sortOption != TransactionSortOption.DATE_DESC,
                             onClick = { showSortMenu = true },
@@ -298,15 +298,21 @@ internal fun TransactionsContent(
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(uiState.sortOption.label) }
+                            label = { Text(activeSortLabel) }
                         )
                         DropdownMenu(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false }
                         ) {
                             TransactionSortOption.entries.forEach { option ->
+                                val optionLabel = when (option) {
+                                    TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
+                                    TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
+                                    TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
+                                    TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(option.label) },
+                                    text = { Text(optionLabel) },
                                     onClick = {
                                         onSortSelect(option)
                                         showSortMenu = false
@@ -327,14 +333,14 @@ internal fun TransactionsContent(
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(selectedCategory?.name ?: "Categoría") }
+                            label = { Text(selectedCategory?.name ?: stringResource(R.string.transactions_filter_category)) }
                         )
                         DropdownMenu(
                             expanded = showCategoryMenu,
                             onDismissRequest = { showCategoryMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Todas las categorías") },
+                                text = { Text(stringResource(R.string.transactions_filter_all_categories)) },
                                 onClick = {
                                     onCategorySelect(null)
                                     showCategoryMenu = false
@@ -356,7 +362,7 @@ internal fun TransactionsContent(
                         val monthLabel = if (uiState.selectedMonth != null && uiState.selectedYear != null) {
                             Formatters.formatMonthYear(uiState.selectedMonth, uiState.selectedYear)
                         } else {
-                            "Mes y año"
+                            stringResource(R.string.transactions_filter_month_year)
                         }
                         FilterChip(
                             selected = uiState.selectedMonth != null,
@@ -375,7 +381,7 @@ internal fun TransactionsContent(
                             onDismissRequest = { showMonthMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Todos los meses") },
+                                text = { Text(stringResource(R.string.transactions_filter_all_months)) },
                                 onClick = {
                                     onMonthYearSelect(null, null)
                                     showMonthMenu = false
@@ -405,18 +411,15 @@ internal fun TransactionsContent(
                         },
                         label = {
                             Text(
-                                uiState.selectedDateMillis?.let(Formatters::formatShortDate) ?: "Fecha"
+                                uiState.selectedDateMillis?.let(Formatters::formatShortDate)
+                                    ?: stringResource(R.string.transactions_filter_date)
                             )
                         }
                     )
                 }
 
                 // Resumen de resultados filtrados
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 16.dp) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -429,7 +432,7 @@ internal fun TransactionsContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${uiState.filteredTransactions.size} mov.",
+                                text = stringResource(R.string.transactions_count_short, uiState.filteredTransactions.size),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -439,13 +442,14 @@ internal fun TransactionsContent(
                                 financeColors.expense
                             }
                             Text(
-                                text = "Balance: ${
+                                text = stringResource(
+                                    R.string.transactions_balance_label,
                                     Formatters.formatCurrency(
                                         amount = uiState.filteredBalance,
                                         currency = currency,
                                         showPositiveSign = true
                                     )
-                                }",
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = balanceColor,
@@ -459,7 +463,10 @@ internal fun TransactionsContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Ingresos: ${Formatters.formatCurrency(uiState.filteredIncome, currency)}",
+                                text = stringResource(
+                                    R.string.transactions_income_label,
+                                    Formatters.formatCurrency(uiState.filteredIncome, currency)
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = financeColors.income,
@@ -467,7 +474,10 @@ internal fun TransactionsContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Gastos: ${Formatters.formatCurrency(uiState.filteredExpense, currency)}",
+                                text = stringResource(
+                                    R.string.transactions_expense_label,
+                                    Formatters.formatCurrency(uiState.filteredExpense, currency)
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = financeColors.expense,
@@ -479,28 +489,28 @@ internal fun TransactionsContent(
                 }
             }
 
-            if (uiState.filteredTransactions.isEmpty()) {
+            if (!uiState.isLoading && uiState.filteredTransactions.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .padding(horizontal = 16.dp, vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Sin transacciones para mostrar",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Prueba ajustando los filtros de búsqueda o registra un nuevo movimiento.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    EmptyStateCard(
+                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        title = stringResource(R.string.transactions_empty_title),
+                        subtitle = if (uiState.hasActiveFilters) {
+                            stringResource(R.string.transactions_empty_filtered_subtitle)
+                        } else {
+                            stringResource(R.string.transactions_empty_subtitle)
+                        },
+                        actionLabel = if (uiState.hasActiveFilters) {
+                            stringResource(R.string.action_clear_filters)
+                        } else {
+                            stringResource(R.string.transactions_add)
+                        },
+                        onActionClick = if (uiState.hasActiveFilters) onClearFilters else onAddTransactionClick
+                    )
                 }
             } else {
                 LazyColumn(
@@ -509,12 +519,52 @@ internal fun TransactionsContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(uiState.filteredTransactions, key = { it.id }) { transaction ->
-                        TransactionItemCard(
-                            transaction = transaction,
-                            currency = currency,
-                            onClick = { onTransactionClick(transaction.id) },
-                            onDeleteClick = { pendingDeleteTransaction = transaction }
-                        )
+                        val dismissState = rememberSwipeToDismissBoxState()
+                        LaunchedEffect(dismissState.currentValue) {
+                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                onDeleteTransaction(transaction.id)
+                            }
+                        }
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                val bgColor by animateColorAsState(
+                                    targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                        financeColors.expense
+                                    } else {
+                                        financeColors.expense.copy(alpha = 0.16f)
+                                    },
+                                    label = "swipeDeleteBg"
+                                )
+                                val iconTint = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                    Color.White
+                                } else {
+                                    financeColors.expense
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(bgColor)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Eliminar transacción",
+                                        tint = iconTint
+                                    )
+                                }
+                            }
+                        ) {
+                            TransactionItemCard(
+                                transaction = transaction,
+                                currency = currency,
+                                onClick = { onTransactionClick(transaction.id) },
+                                onDeleteClick = { pendingDeleteTransaction = transaction }
+                            )
+                        }
                     }
                     item {
                         Spacer(modifier = Modifier.height(12.dp))

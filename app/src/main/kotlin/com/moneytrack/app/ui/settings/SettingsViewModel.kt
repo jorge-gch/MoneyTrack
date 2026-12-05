@@ -1,10 +1,12 @@
 package com.moneytrack.app.ui.settings
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.BuildConfig
 import com.moneytrack.app.data.preferences.PreferencesConfig
 import com.moneytrack.app.data.preferences.PreferencesRepository
+import com.moneytrack.app.domain.model.AppLanguage
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,9 +24,11 @@ private data class SettingsDraftState(
     val statusMessage: String? = null
 )
 
+@Immutable
 data class SettingsUiState(
     val currency: CurrencyCode = PreferencesConfig.DEFAULT_CURRENCY,
     val themeMode: ThemeMode = PreferencesConfig.DEFAULT_THEME_MODE,
+    val language: AppLanguage = PreferencesConfig.DEFAULT_LANGUAGE,
     val appVersion: String = BuildConfig.VERSION_NAME,
     val showCurrencyDialog: Boolean = false,
     val showClearDataDialog: Boolean = false,
@@ -46,6 +50,7 @@ class SettingsViewModel(
         SettingsUiState(
             currency = preferences.currency,
             themeMode = preferences.themeMode,
+            language = preferences.language,
             appVersion = BuildConfig.VERSION_NAME,
             showCurrencyDialog = draft.showCurrencyDialog,
             showClearDataDialog = draft.showClearDataDialog,
@@ -60,19 +65,47 @@ class SettingsViewModel(
 
     fun selectCurrency(currency: CurrencyCode) {
         viewModelScope.launch {
-            preferencesRepository.setCurrency(currency)
-            draftState.update {
-                it.copy(
-                    showCurrencyDialog = false,
-                    statusMessage = "Moneda cambiada a ${currency.code}"
-                )
+            runCatching {
+                preferencesRepository.setCurrency(currency)
+            }.onSuccess {
+                draftState.update {
+                    it.copy(
+                        showCurrencyDialog = false,
+                        statusMessage = "Moneda cambiada a ${currency.code}"
+                    )
+                }
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        showCurrencyDialog = false,
+                        statusMessage = "No se pudo actualizar la moneda"
+                    )
+                }
             }
         }
     }
 
     fun selectThemeMode(themeMode: ThemeMode) {
         viewModelScope.launch {
-            preferencesRepository.setThemeMode(themeMode)
+            runCatching {
+                preferencesRepository.setThemeMode(themeMode)
+            }.onFailure {
+                draftState.update {
+                    it.copy(statusMessage = "No se pudo actualizar el tema")
+                }
+            }
+        }
+    }
+
+    fun selectLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.setLanguage(language)
+            }.onFailure {
+                draftState.update {
+                    it.copy(statusMessage = "No se pudo actualizar el idioma")
+                }
+            }
         }
     }
 
@@ -89,13 +122,24 @@ class SettingsViewModel(
         if (draftState.value.isClearingData) return
         draftState.update { it.copy(isClearingData = true) }
         viewModelScope.launch {
-            clearAllUserDataAction()
-            draftState.update {
-                it.copy(
-                    showClearDataDialog = false,
-                    isClearingData = false,
-                    statusMessage = "Todos los datos locales fueron eliminados"
-                )
+            runCatching {
+                clearAllUserDataAction()
+            }.onSuccess {
+                draftState.update {
+                    it.copy(
+                        showClearDataDialog = false,
+                        isClearingData = false,
+                        statusMessage = "Todos los datos locales fueron eliminados"
+                    )
+                }
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        showClearDataDialog = false,
+                        isClearingData = false,
+                        statusMessage = "No se pudieron eliminar los datos locales"
+                    )
+                }
             }
         }
     }

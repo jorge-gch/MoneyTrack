@@ -20,3 +20,9 @@ enum class ThemeMode {
     LIGHT,
     DARK
 }
+
+enum class AppLanguage(val languageTag: String?) {
+    SYSTEM(null),
+    SPANISH("es"),
+    ENGLISH("en")
+}

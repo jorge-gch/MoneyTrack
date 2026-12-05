@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
@@ -41,18 +42,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.BudgetProgressCard
+import com.moneytrack.app.ui.components.EmptyStateCard
 import com.moneytrack.app.ui.components.ExpenseDonutChart
 import com.moneytrack.app.ui.components.MetricSummaryCard
+import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.components.TransactionItemCard
 import com.moneytrack.app.ui.model.Formatters
@@ -70,6 +76,11 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
 ) {
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshCurrentDate()
+        onPauseOrDispose {}
+    }
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DashboardContent(
         uiState = uiState,
@@ -148,7 +159,7 @@ internal fun DashboardContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MetricSummaryCard(
-                    title = "Ingresos del mes",
+                    title = stringResource(R.string.dashboard_monthly_income),
                     amountText = Formatters.formatCurrency(uiState.monthlyIncome, currency),
                     icon = Icons.Outlined.ArrowDownward,
                     accentColor = financeColors.income,
@@ -156,7 +167,7 @@ internal fun DashboardContent(
                     modifier = Modifier.weight(1f)
                 )
                 MetricSummaryCard(
-                    title = "Gastos del mes",
+                    title = stringResource(R.string.dashboard_monthly_expense),
                     amountText = Formatters.formatCurrency(uiState.monthlyExpense, currency),
                     icon = Icons.Outlined.ArrowUpward,
                     accentColor = financeColors.expense,
@@ -175,18 +186,14 @@ internal fun DashboardContent(
 
         item {
             SectionHeader(
-                title = "Resumen visual de gastos",
-                actionLabel = "Estadísticas",
+                title = stringResource(R.string.dashboard_expense_summary),
+                actionLabel = stringResource(R.string.nav_statistics),
                 onActionClick = onViewStatisticsClick
             )
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-            ) {
+            MoneyTrackCard(cornerRadius = 22.dp) {
                 Box(modifier = Modifier.padding(16.dp)) {
                     ExpenseDonutChart(
                         slices = uiState.expenseSummarySlices,
@@ -198,8 +205,12 @@ internal fun DashboardContent(
 
         item {
             SectionHeader(
-                title = "Resumen de presupuestos",
-                actionLabel = if (uiState.highlightedBudgets.isNotEmpty()) "Ver todos" else "Configurar",
+                title = stringResource(R.string.dashboard_budgets_summary),
+                actionLabel = if (uiState.highlightedBudgets.isNotEmpty()) {
+                    stringResource(R.string.action_view_all_budgets)
+                } else {
+                    stringResource(R.string.action_configure)
+                },
                 onActionClick = onViewBudgetsClick
             )
         }
@@ -220,15 +231,15 @@ internal fun DashboardContent(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WarningAmber,
-                            contentDescription = "Alerta de presupuestos",
+                            contentDescription = stringResource(R.string.budgets_alerts_title),
                             tint = financeColors.warning,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = if (uiState.activeBudgetAlertsCount == 1) {
-                                "Tienes 1 presupuesto en nivel de alerta este mes."
+                                stringResource(R.string.dashboard_alert_single)
                             } else {
-                                "Tienes ${uiState.activeBudgetAlertsCount} presupuestos en nivel de alerta este mes."
+                                stringResource(R.string.dashboard_alert_multiple, uiState.activeBudgetAlertsCount)
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
@@ -239,13 +250,9 @@ internal fun DashboardContent(
             }
         }
 
-        if (uiState.highlightedBudgets.isEmpty()) {
+        if (!uiState.isLoading && uiState.highlightedBudgets.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 18.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -260,18 +267,18 @@ internal fun DashboardContent(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Sin presupuestos este mes",
+                                text = stringResource(R.string.dashboard_no_budgets_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Define límites mensuales para controlar tus gastos automáticamente.",
+                                text = stringResource(R.string.dashboard_no_budgets_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         OutlinedButton(onClick = onViewBudgetsClick) {
-                            Text("Crear")
+                            Text(stringResource(R.string.action_create))
                         }
                     }
                 }
@@ -288,37 +295,21 @@ internal fun DashboardContent(
 
         item {
             SectionHeader(
-                title = "Últimas transacciones",
-                actionLabel = "Ver todas",
+                title = stringResource(R.string.dashboard_recent_transactions),
+                actionLabel = stringResource(R.string.action_view_all),
                 onActionClick = onViewAllTransactionsClick
             )
         }
 
-        if (uiState.recentTransactions.isEmpty()) {
+        if (!uiState.isLoading && uiState.recentTransactions.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Aún no tienes movimientos",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Usa los botones de Ingreso o Gasto para registrar tu primer movimiento local.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                EmptyStateCard(
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    title = stringResource(R.string.dashboard_no_transactions_title),
+                    subtitle = stringResource(R.string.dashboard_no_transactions_subtitle),
+                    actionLabel = stringResource(R.string.dashboard_register_expense),
+                    onActionClick = { onAddTransactionClick(TransactionType.EXPENSE) }
+                )
             }
         } else {
             items(uiState.recentTransactions, key = { it.id }) { transaction ->
@@ -342,42 +333,60 @@ private fun TotalBalanceHeroCard(
     monthlyBalance: Double,
     currency: CurrencyCode
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val isDark = MoneyTrackTheme.isDark
+    val gradientStart = if (isDark) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val gradientEnd = if (isDark) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.tertiary
+    }
+    val contentColor = if (isDark) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
 
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp),
+        border = if (isDark) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+        } else {
+            null
+        }
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     brush = Brush.linearGradient(
-                        colors = listOf(primary, tertiary)
+                        colors = listOf(gradientStart, gradientEnd)
                     )
                 )
                 .padding(20.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Saldo total disponible",
+                    text = stringResource(R.string.dashboard_total_balance),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onPrimary.copy(alpha = 0.86f)
+                    color = contentColor.copy(alpha = 0.86f)
                 )
                 Text(
                     text = Formatters.formatCurrency(totalBalance, currency),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = onPrimary,
+                    color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = onPrimary.copy(alpha = 0.16f)
+                    color = contentColor.copy(alpha = 0.16f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -386,21 +395,22 @@ private fun TotalBalanceHeroCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.TrendingUp,
-                            contentDescription = "Balance mensual",
-                            tint = onPrimary,
+                            contentDescription = null,
+                            tint = contentColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Balance del mes: ${
+                            text = stringResource(
+                                R.string.dashboard_monthly_balance,
                                 Formatters.formatCurrency(
                                     monthlyBalance,
                                     currency,
                                     showPositiveSign = true
                                 )
-                            }",
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = onPrimary,
+                            color = contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -440,7 +450,7 @@ private fun QuickTransactionActions(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Ingreso",
+                text = stringResource(R.string.type_income),
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -463,7 +473,7 @@ private fun QuickTransactionActions(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Gasto",
+                text = stringResource(R.string.type_expense),
                 fontWeight = FontWeight.SemiBold
             )
         }

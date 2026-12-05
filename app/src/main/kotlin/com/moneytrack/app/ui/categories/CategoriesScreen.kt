@@ -58,15 +58,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.CategoryIconBadge
+import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.SampleFinanceData
@@ -161,12 +164,12 @@ internal fun CategoriesContent(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
-                title = { Text("Categorías", fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.categories_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Volver"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 }
@@ -180,7 +183,7 @@ internal fun CategoriesContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = "Nueva categoría"
+                    contentDescription = stringResource(R.string.categories_new)
                 )
             }
         }
@@ -196,8 +199,8 @@ internal fun CategoriesContent(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 val tabs = listOf(
-                    TransactionType.EXPENSE to "Gastos (${uiState.expenseCount})",
-                    TransactionType.INCOME to "Ingresos (${uiState.incomeCount})"
+                    TransactionType.EXPENSE to "${stringResource(R.string.type_expenses)} (${uiState.expenseCount})",
+                    TransactionType.INCOME to "${stringResource(R.string.type_incomes)} (${uiState.incomeCount})"
                 )
                 tabs.forEachIndexed { index, (type, label) ->
                     SegmentedButton(
@@ -218,15 +221,11 @@ internal fun CategoriesContent(
                 items(uiState.visibleCategories, key = { it.id }) { category ->
                     val associatedCount = uiState.transactionCountsByCategoryId[category.id] ?: 0
                     val movementsLabel = when (associatedCount) {
-                        0 -> "Sin movimientos"
-                        1 -> "1 movimiento"
-                        else -> "$associatedCount movimientos"
+                        0 -> stringResource(R.string.categories_no_movements)
+                        1 -> stringResource(R.string.categories_one_movement)
+                        else -> stringResource(R.string.categories_many_movements, associatedCount)
                     }
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                    ) {
+                    MoneyTrackCard(cornerRadius = 18.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -257,7 +256,11 @@ internal fun CategoriesContent(
                                         color = MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Text(
-                                            text = if (category.isDefault) "Predeterminada" else "Personalizada",
+                                            text = if (category.isDefault) {
+                                                stringResource(R.string.categories_default_badge)
+                                            } else {
+                                                stringResource(R.string.categories_custom_badge)
+                                            },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -274,7 +277,7 @@ internal fun CategoriesContent(
                             IconButton(onClick = { onOpenEdit(category) }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Editar categoría",
+                                    contentDescription = stringResource(R.string.categories_edit),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -283,7 +286,7 @@ internal fun CategoriesContent(
                                 IconButton(onClick = { onRequestDelete(category) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Eliminar categoría",
+                                        contentDescription = stringResource(R.string.categories_delete),
                                         tint = financeColors.expense
                                     )
                                 }
@@ -308,7 +311,7 @@ private fun CategoryEditorDialog(
 ) {
     val previewCategory = CategoryUiModel(
         id = uiState.editingCategory?.id ?: 0L,
-        name = uiState.draftName.trim().ifEmpty { "Vista previa" },
+        name = uiState.draftName.trim().ifEmpty { stringResource(R.string.categories_preview_placeholder) },
         type = uiState.draftType,
         iconKey = uiState.draftIconKey,
         colorHex = uiState.draftColorHex,
@@ -319,7 +322,11 @@ private fun CategoryEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (uiState.editingCategory == null) "Nueva categoría" else "Editar categoría",
+                text = if (uiState.editingCategory == null) {
+                    stringResource(R.string.categories_new)
+                } else {
+                    stringResource(R.string.categories_edit)
+                },
                 fontWeight = FontWeight.SemiBold
             )
         },
@@ -348,7 +355,11 @@ private fun CategoryEditorDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (uiState.draftType == TransactionType.EXPENSE) "Gasto" else "Ingreso",
+                                text = if (uiState.draftType == TransactionType.EXPENSE) {
+                                    stringResource(R.string.type_expense)
+                                } else {
+                                    stringResource(R.string.type_income)
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -360,7 +371,7 @@ private fun CategoryEditorDialog(
                     value = uiState.draftName,
                     onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nombre") },
+                    label = { Text(stringResource(R.string.categories_name_label)) },
                     isError = uiState.nameError != null,
                     supportingText = {
                         Text(
@@ -375,8 +386,8 @@ private fun CategoryEditorDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         val types = listOf(
-                            TransactionType.EXPENSE to "Gasto",
-                            TransactionType.INCOME to "Ingreso"
+                            TransactionType.EXPENSE to stringResource(R.string.type_expense),
+                            TransactionType.INCOME to stringResource(R.string.type_income)
                         )
                         types.forEachIndexed { index, (type, label) ->
                             SegmentedButton(
@@ -391,9 +402,9 @@ private fun CategoryEditorDialog(
                     }
                     if (!uiState.canEditType) {
                         val lockReason = if (uiState.editingCategory?.isDefault == true) {
-                            "Las categorías predeterminadas conservan su tipo."
+                            stringResource(R.string.categories_lock_default)
                         } else {
-                            "No puedes cambiar el tipo porque tiene ${uiState.editingAssociatedCount} movimientos asociados."
+                            stringResource(R.string.categories_lock_in_use, uiState.editingAssociatedCount)
                         }
                         Text(
                             text = lockReason,
@@ -404,7 +415,7 @@ private fun CategoryEditorDialog(
                 }
 
                 Text(
-                    text = "Color",
+                    text = stringResource(R.string.categories_color_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -430,7 +441,7 @@ private fun CategoryEditorDialog(
                 }
 
                 Text(
-                    text = "Icono",
+                    text = stringResource(R.string.categories_icon_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -473,7 +484,7 @@ private fun CategoryEditorDialog(
                 onClick = onConfirm,
                 enabled = !uiState.isProcessing
             ) {
-                Text("Guardar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
@@ -481,7 +492,7 @@ private fun CategoryEditorDialog(
                 onClick = onDismiss,
                 enabled = !uiState.isProcessing
             ) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -501,24 +512,21 @@ private fun DeleteCategoryDialog(
         is DeleteCategoryPrompt.ConfirmSimple -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text("Eliminar categoría", fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.categories_delete), fontWeight = FontWeight.SemiBold) },
                 text = {
-                    Text(
-                        "¿Deseas eliminar la categoría personalizada \"${prompt.category.name}\"? " +
-                            "No tiene transacciones asociadas."
-                    )
+                    Text(stringResource(R.string.categories_delete_simple_message, prompt.category.name))
                 },
                 confirmButton = {
                     TextButton(
                         onClick = onConfirm,
                         enabled = !isProcessing
                     ) {
-                        Text("Eliminar", color = financeColors.expense)
+                        Text(stringResource(R.string.action_delete), color = financeColors.expense)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = onDismiss, enabled = !isProcessing) {
-                        Text("Cancelar")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
@@ -537,7 +545,7 @@ private fun DeleteCategoryDialog(
                 },
                 title = {
                     Text(
-                        text = "Categoría en uso",
+                        text = stringResource(R.string.categories_in_use_title),
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -546,13 +554,19 @@ private fun DeleteCategoryDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "\"${prompt.category.name}\" tiene ${prompt.associatedCount} " +
-                                "${if (prompt.associatedCount == 1) "transacción asociada" else "transacciones asociadas"}. " +
-                                "Para eliminarla, elige a qué categoría del mismo tipo deseas reasignarlas primero:"
+                            text = if (prompt.associatedCount == 1) {
+                                stringResource(R.string.categories_in_use_message_one, prompt.category.name)
+                            } else {
+                                stringResource(
+                                    R.string.categories_in_use_message_many,
+                                    prompt.category.name,
+                                    prompt.associatedCount
+                                )
+                            }
                         )
                         if (!hasTargets) {
                             Text(
-                                text = "No hay otra categoría disponible del mismo tipo para reasignar estas transacciones.",
+                                text = stringResource(R.string.categories_no_reassign_targets),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = financeColors.expense
                             )
@@ -621,12 +635,12 @@ private fun DeleteCategoryDialog(
                         onClick = onConfirm,
                         enabled = !isProcessing && hasTargets && prompt.selectedTargetCategoryId != null
                     ) {
-                        Text("Reasignar y eliminar", color = financeColors.expense)
+                        Text(stringResource(R.string.categories_reassign_and_delete), color = financeColors.expense)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = onDismiss, enabled = !isProcessing) {
-                        Text("Cancelar")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )

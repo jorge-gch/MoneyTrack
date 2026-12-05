@@ -16,9 +16,23 @@ object Formatters {
         .setRegion("CO")
         .build()
 
-    private val shortDateFormatter = DateTimeFormatter.ofPattern("dd MMM", spanishLocale)
-    private val fullDateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", spanishLocale)
-    private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", spanishLocale)
+    @Volatile
+    private var activeLocale: Locale = spanishLocale
+
+    fun setDisplayLocale(locale: Locale) {
+        activeLocale = locale
+    }
+
+    fun currentDisplayLocale(): Locale = activeLocale
+
+    private fun shortDateFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM", activeLocale)
+
+    private fun fullDateFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy", activeLocale)
+
+    private fun monthYearFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM yyyy", activeLocale)
 
     private val copFormatter: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
         NumberFormat.getNumberInstance(spanishLocale).apply {
@@ -84,17 +98,17 @@ object Formatters {
 
     fun formatShortDate(millis: Long): String {
         val date = millisToLocalDate(millis)
-        return date.format(shortDateFormatter)
+        return date.format(shortDateFormatter())
     }
 
     fun formatFullDate(millis: Long): String {
         val date = millisToLocalDate(millis)
-        return date.format(fullDateFormatter)
+        return date.format(fullDateFormatter())
     }
 
     fun formatMonthYear(month: Int, year: Int): String {
         val date = LocalDate.of(year, month, 1)
-        return date.format(monthYearFormatter).replaceFirstChar { it.titlecase(spanishLocale) }
+        return date.format(monthYearFormatter()).replaceFirstChar { it.titlecase(activeLocale) }
     }
 
     fun millisToLocalDate(millis: Long): LocalDate {

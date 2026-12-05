@@ -22,7 +22,8 @@ interface CategoryRepository {
 }
 
 class RoomCategoryRepository(
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { it() }
 ) : CategoryRepository {
     private val seedMutex = Mutex()
 
@@ -48,8 +49,10 @@ class RoomCategoryRepository(
 
     override suspend fun ensureDefaultCategoriesSeeded() {
         seedMutex.withLock {
-            if (categoryDao.countAll() == 0) {
-                categoryDao.insertAll(DefaultCategoriesSeeder.getDefaultCategories())
+            runInTransaction {
+                if (categoryDao.countAll() == 0) {
+                    categoryDao.insertAll(DefaultCategoriesSeeder.getDefaultCategories())
+                }
             }
         }
     }

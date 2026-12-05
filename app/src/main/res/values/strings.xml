@@ -1,10 +1,208 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MoneyTrack</string>
+
+    <!-- Navegación -->
     <string name="nav_dashboard">Inicio</string>
     <string name="nav_transactions">Movimientos</string>
     <string name="nav_budgets">Presupuestos</string>
     <string name="nav_statistics">Estadísticas</string>
     <string name="nav_settings">Ajustes</string>
     <string name="nav_categories">Categorías</string>
+
+    <!-- Acciones comunes -->
+    <string name="action_back">Volver</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_apply">Aplicar</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="action_remove">Quitar</string>
+    <string name="action_create">Crear</string>
+    <string name="action_configure">Configurar</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="action_view_all">Ver todas</string>
+    <string name="action_view_all_budgets">Ver todos</string>
+    <string name="action_manage">Administrar</string>
+    <string name="action_clear_filters">Limpiar filtros</string>
+
+    <!-- Tipos -->
+    <string name="type_income">Ingreso</string>
+    <string name="type_expense">Gasto</string>
+    <string name="type_incomes">Ingresos</string>
+    <string name="type_expenses">Gastos</string>
+    <string name="type_all">Todos</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_total_balance">Saldo total disponible</string>
+    <string name="dashboard_monthly_balance">Balance del mes: %1$s</string>
+    <string name="dashboard_monthly_income">Ingresos del mes</string>
+    <string name="dashboard_monthly_expense">Gastos del mes</string>
+    <string name="dashboard_expense_summary">Resumen visual de gastos</string>
+    <string name="dashboard_budgets_summary">Resumen de presupuestos</string>
+    <string name="dashboard_recent_transactions">Últimas transacciones</string>
+    <string name="dashboard_alert_single">Tienes 1 presupuesto en nivel de alerta este mes.</string>
+    <string name="dashboard_alert_multiple">Tienes %1$d presupuestos en nivel de alerta este mes.</string>
+    <string name="dashboard_no_budgets_title">Sin presupuestos este mes</string>
+    <string name="dashboard_no_budgets_subtitle">Define límites mensuales para controlar tus gastos automáticamente.</string>
+    <string name="dashboard_no_transactions_title">Aún no tienes movimientos</string>
+    <string name="dashboard_no_transactions_subtitle">Usa los botones de Ingreso o Gasto para registrar tu primer movimiento local.</string>
+    <string name="dashboard_register_expense">Registrar gasto</string>
+
+    <!-- Transacciones -->
+    <string name="transactions_title">Transacciones</string>
+    <string name="transactions_add">Agregar transacción</string>
+    <string name="transactions_search_placeholder">Buscar por descripción, categoría o nota</string>
+    <string name="transactions_clear_search">Limpiar búsqueda</string>
+    <string name="transactions_filter_category">Categoría</string>
+    <string name="transactions_filter_all_categories">Todas las categorías</string>
+    <string name="transactions_filter_month_year">Mes y año</string>
+    <string name="transactions_filter_all_months">Todos los meses</string>
+    <string name="transactions_filter_date">Fecha</string>
+    <string name="transactions_count_short">%1$d mov.</string>
+    <string name="transactions_balance_label">Balance: %1$s</string>
+    <string name="transactions_income_label">Ingresos: %1$s</string>
+    <string name="transactions_expense_label">Gastos: %1$s</string>
+    <string name="transactions_empty_title">Sin transacciones para mostrar</string>
+    <string name="transactions_empty_filtered_subtitle">No hay movimientos que coincidan con los filtros activos.</string>
+    <string name="transactions_empty_subtitle">Registra tu primer ingreso o gasto para empezar a llevar el control.</string>
+    <string name="transactions_delete_title">Eliminar transacción</string>
+    <string name="transactions_delete_message">¿Deseas eliminar \"%1$s\" por %2$s? Tus totales se actualizarán automáticamente.</string>
+    <string name="transactions_has_note">Tiene nota</string>
+    <string name="sort_date_desc">Más recientes</string>
+    <string name="sort_date_asc">Más antiguos</string>
+    <string name="sort_amount_desc">Mayor monto</string>
+    <string name="sort_amount_asc">Menor monto</string>
+
+    <!-- Agregar / Editar Transacción -->
+    <string name="tx_new_title">Nueva transacción</string>
+    <string name="tx_edit_title">Editar transacción</string>
+    <string name="tx_not_found_title">Transacción no encontrada</string>
+    <string name="tx_not_found_subtitle">Es posible que este movimiento haya sido eliminado.</string>
+    <string name="tx_amount_label">Cantidad (%1$s)</string>
+    <string name="tx_description_label">Descripción</string>
+    <string name="tx_description_placeholder">Ej. Almuerzo, Salario, Transporte</string>
+    <string name="tx_category_label">Categoría</string>
+    <string name="tx_no_categories">No hay categorías disponibles para este tipo. Crea una en Administrar.</string>
+    <string name="tx_date_label">Fecha</string>
+    <string name="tx_select_date">Seleccionar fecha</string>
+    <string name="tx_note_label">Nota (opcional)</string>
+    <string name="tx_note_placeholder">Detalles adicionales del movimiento…</string>
+    <string name="tx_save_changes">Guardar cambios</string>
+    <string name="tx_register">Registrar transacción</string>
+    <string name="tx_delete_confirm_message">¿Deseas eliminar esta transacción? Esta acción actualizará tus totales.</string>
+
+    <!-- Presupuestos -->
+    <string name="budgets_title">Presupuestos</string>
+    <string name="budgets_new">Nuevo presupuesto</string>
+    <string name="budgets_edit">Editar presupuesto</string>
+    <string name="budgets_current_month">Mes actual</string>
+    <string name="budgets_previous_month">Mes anterior</string>
+    <string name="budgets_next_month">Mes siguiente</string>
+    <string name="budgets_monthly_expense">Gasto del mes: %1$s</string>
+    <string name="budgets_general_section">Límite mensual general</string>
+    <string name="budgets_by_category_section">Por categoría</string>
+    <string name="budgets_no_general_title">Sin límite general mensual</string>
+    <string name="budgets_no_general_subtitle">Define un tope total de gastos para %1$s.</string>
+    <string name="budgets_no_category_title">Sin presupuestos por categoría</string>
+    <string name="budgets_no_category_subtitle" formatted="false">Define límites individuales por categoría para recibir alertas automáticas al 80%, 90% y 100%.</string>
+    <string name="budgets_create_action">Crear presupuesto</string>
+    <string name="budgets_alerts_title">Alertas de consumo activas</string>
+    <string name="budgets_alert_exceeded_badge">%1$d excedido(s) (100%%+)</string>
+    <string name="budgets_alert_90_badge">%1$d en 90%%+</string>
+    <string name="budgets_alert_80_badge">%1$d en 80%%+</string>
+    <string name="budgets_type_label">Tipo de presupuesto (%1$s)</string>
+    <string name="budgets_general_chip">General mensual</string>
+    <string name="budgets_existing_slot_hint">Ya existe un presupuesto para esta selección en %1$s; al guardar se actualizará su límite.</string>
+    <string name="budgets_limit_label">Límite mensual (%1$s)</string>
+    <string name="budgets_delete_title">Eliminar presupuesto</string>
+    <string name="budgets_delete_message">¿Deseas eliminar \"%1$s\" de %2$s? Tus transacciones registradas no se verán afectadas.</string>
+    <string name="budgets_card_limit">Límite: %1$s</string>
+    <string name="budgets_card_spent">Gastado: %1$s</string>
+    <string name="budgets_card_available">Disponible: %1$s</string>
+    <string name="budgets_card_excess">Exceso: %1$s</string>
+    <string name="budgets_alert_80">Alerta: 80% del presupuesto alcanzado</string>
+    <string name="budgets_alert_90">Alerta crítica: 90% del presupuesto alcanzado</string>
+    <string name="budgets_alert_100">Presupuesto excedido (100%+)</string>
+
+    <!-- Estadísticas y Gráficos -->
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_period_balance">Balance del período</string>
+    <string name="stats_no_prev_expense">Sin gastos mes ant.</string>
+    <string name="stats_no_changes">Sin cambios</string>
+    <string name="stats_vs_prev_month">%1$s vs mes ant.</string>
+    <string name="stats_income_vs_expense">Ingresos vs Gastos</string>
+    <string name="stats_weekly_evolution">Evolución semanal de gastos</string>
+    <string name="stats_monthly_evolution">Evolución mensual de gastos</string>
+    <string name="stats_expense_distribution">Distribución porcentual de gastos</string>
+    <string name="stats_top_categories">Categorías con mayor gasto</string>
+    <string name="stats_no_expenses_period">No hay gastos registrados en este período.</string>
+    <string name="stats_monthly_detail">Detalle mensual</string>
+    <string name="stats_income_expense_compact">Ing: %1$s • Gas: %2$s</string>
+    <string name="stats_period_this_month">Este mes</string>
+    <string name="stats_period_3_months">3 meses</string>
+    <string name="stats_period_6_months">6 meses</string>
+    <string name="stats_period_this_year">Este año</string>
+    <string name="stats_period_all_time">Todo</string>
+    <string name="chart_total_expenses">Total gastos</string>
+    <string name="chart_empty_expenses">Sin gastos registrados en este período.</string>
+    <string name="chart_empty_bar">Registra ingresos o gastos para ver la comparativa mensual.</string>
+    <string name="chart_empty_line">Aún no hay gastos registrados para mostrar la evolución.</string>
+
+    <!-- Categorías -->
+    <string name="categories_title">Categorías</string>
+    <string name="categories_new">Nueva categoría</string>
+    <string name="categories_edit">Editar categoría</string>
+    <string name="categories_delete">Eliminar categoría</string>
+    <string name="categories_default_badge">Predeterminada</string>
+    <string name="categories_custom_badge">Personalizada</string>
+    <string name="categories_no_movements">Sin movimientos</string>
+    <string name="categories_one_movement">1 movimiento</string>
+    <string name="categories_many_movements">%1$d movimientos</string>
+    <string name="categories_preview_placeholder">Vista previa</string>
+    <string name="categories_name_label">Nombre</string>
+    <string name="categories_color_label">Color</string>
+    <string name="categories_icon_label">Icono</string>
+    <string name="categories_lock_default">Las categorías predeterminadas conservan su tipo.</string>
+    <string name="categories_lock_in_use">No puedes cambiar el tipo porque tiene %1$d movimientos asociados.</string>
+    <string name="categories_delete_simple_message">¿Deseas eliminar la categoría personalizada \"%1$s\"? No tiene transacciones asociadas.</string>
+    <string name="categories_in_use_title">Categoría en uso</string>
+    <string name="categories_in_use_message_one">\"%1$s\" tiene 1 transacción asociada. Para eliminarla, elige a qué categoría del mismo tipo deseas reasignarla primero:</string>
+    <string name="categories_in_use_message_many">\"%1$s\" tiene %2$d transacciones asociadas. Para eliminarla, elige a qué categoría del mismo tipo deseas reasignarlas primero:</string>
+    <string name="categories_no_reassign_targets">No hay otra categoría disponible del mismo tipo para reasignar estas transacciones.</string>
+    <string name="categories_reassign_and_delete">Reasignar y eliminar</string>
+
+    <!-- Configuración -->
+    <string name="settings_title">Configuración</string>
+    <string name="settings_section_preferences">Preferencias</string>
+    <string name="settings_currency_title">Moneda principal</string>
+    <string name="settings_currency_dialog_title">Seleccionar moneda</string>
+    <string name="settings_currency_example">Ejemplo: %1$s</string>
+    <string name="settings_appearance_title">Apariencia</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_theme_system_subtitle">Automático según el sistema</string>
+    <string name="settings_theme_light_subtitle">Tema claro activo</string>
+    <string name="settings_theme_dark_subtitle">Tema oscuro activo</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_system">Sistema</string>
+    <string name="settings_language_spanish">Español</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_system_subtitle">Automático según el dispositivo</string>
+    <string name="settings_language_spanish_subtitle">Español activo</string>
+    <string name="settings_language_english_subtitle">Inglés activo</string>
+    <string name="settings_section_data">Datos y categorías</string>
+    <string name="settings_manage_categories_title">Gestionar categorías</string>
+    <string name="settings_manage_categories_subtitle">Crear, editar o eliminar categorías</string>
+    <string name="settings_clear_data_title">Eliminar todos los datos</string>
+    <string name="settings_clear_data_subtitle">Reiniciar la base de datos local</string>
+    <string name="settings_clear_data_message">Se eliminarán todas tus transacciones, presupuestos y categorías personalizadas almacenadas en el dispositivo. Se conservarán únicamente las categorías predeterminadas. Esta acción no se puede deshacer.</string>
+    <string name="settings_clear_data_confirm">Eliminar todo</string>
+    <string name="settings_clearing_data">Eliminando…</string>
+    <string name="settings_section_about">Acerca de</string>
+    <string name="settings_version_subtitle">Versión %1$s • Gestor financiero personal</string>
+    <string name="settings_privacy_title">Privacidad y almacenamiento</string>
+    <string name="settings_privacy_subtitle">Todos los datos se almacenan localmente sin conexión a Internet</string>
 </resources>

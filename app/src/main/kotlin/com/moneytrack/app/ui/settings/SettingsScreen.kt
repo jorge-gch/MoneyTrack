@@ -1,12 +1,12 @@
 package com.moneytrack.app.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,23 +14,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -46,12 +45,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moneytrack.app.R
+import com.moneytrack.app.domain.model.AppLanguage
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
+import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
@@ -79,6 +82,7 @@ fun SettingsScreen(
         onDismissCurrencyDialog = { settingsViewModel.setShowCurrencyDialog(false) },
         onSelectCurrency = settingsViewModel::selectCurrency,
         onSelectThemeMode = settingsViewModel::selectThemeMode,
+        onSelectLanguage = settingsViewModel::selectLanguage,
         onManageCategoriesClick = onManageCategoriesClick,
         onOpenClearDataDialog = { settingsViewModel.setShowClearDataDialog(true) },
         onDismissClearDataDialog = { settingsViewModel.setShowClearDataDialog(false) },
@@ -99,14 +103,15 @@ internal fun SettingsContent(
     onOpenClearDataDialog: () -> Unit,
     onDismissClearDataDialog: () -> Unit,
     onConfirmClearData: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectLanguage: (AppLanguage) -> Unit = {}
 ) {
     val financeColors = MoneyTrackTheme.financeColors
 
     if (uiState.showCurrencyDialog) {
         AlertDialog(
             onDismissRequest = onDismissCurrencyDialog,
-            title = { Text("Seleccionar moneda", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.settings_currency_dialog_title), fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CurrencyCode.entries.forEach { currency ->
@@ -129,7 +134,10 @@ internal fun SettingsContent(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "Ejemplo: ${Formatters.formatCurrency(1_250_000.0, currency)}",
+                                    text = stringResource(
+                                        R.string.settings_currency_example,
+                                        Formatters.formatCurrency(1_250_000.0, currency)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -140,7 +148,7 @@ internal fun SettingsContent(
             },
             confirmButton = {
                 TextButton(onClick = onDismissCurrencyDialog) {
-                    Text("Cerrar")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
@@ -160,14 +168,12 @@ internal fun SettingsContent(
             },
             title = {
                 Text(
-                    text = "Eliminar todos los datos",
+                    text = stringResource(R.string.settings_clear_data_title),
                     fontWeight = FontWeight.SemiBold
                 )
             },
             text = {
-                Text(
-                    "Se eliminarán todas tus transacciones, presupuestos y categorías personalizadas almacenadas en el dispositivo. Se conservarán únicamente las categorías predeterminadas. Esta acción no se puede deshacer."
-                )
+                Text(stringResource(R.string.settings_clear_data_message))
             },
             confirmButton = {
                 TextButton(
@@ -175,7 +181,11 @@ internal fun SettingsContent(
                     enabled = !uiState.isClearingData
                 ) {
                     Text(
-                        text = if (uiState.isClearingData) "Eliminando..." else "Eliminar todo",
+                        text = if (uiState.isClearingData) {
+                            stringResource(R.string.settings_clearing_data)
+                        } else {
+                            stringResource(R.string.settings_clear_data_confirm)
+                        },
                         color = financeColors.expense
                     )
                 }
@@ -185,21 +195,27 @@ internal fun SettingsContent(
                     onClick = onDismissClearDataDialog,
                     enabled = !uiState.isClearingData
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Text(
-                    text = "Configuración",
+                    text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -207,24 +223,20 @@ internal fun SettingsContent(
             }
 
             item {
-                SectionHeader(title = "Preferencias")
+                SectionHeader(title = stringResource(R.string.settings_section_preferences))
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 20.dp) {
                     Column {
                         SettingsActionRow(
                             icon = Icons.Outlined.AttachMoney,
-                            title = "Moneda principal",
+                            title = stringResource(R.string.settings_currency_title),
                             subtitle = uiState.currency.displayName,
                             onClick = onOpenCurrencyDialog
                         )
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         Column(
                             modifier = Modifier
@@ -243,14 +255,14 @@ internal fun SettingsContent(
                                 )
                                 Column {
                                     Text(
-                                        text = "Apariencia",
+                                        text = stringResource(R.string.settings_appearance_title),
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium
                                     )
                                     val themeSubtitle = when (uiState.themeMode) {
-                                        ThemeMode.SYSTEM -> "Automático según el sistema"
-                                        ThemeMode.LIGHT -> "Tema claro activo"
-                                        ThemeMode.DARK -> "Tema oscuro activo"
+                                        ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system_subtitle)
+                                        ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light_subtitle)
+                                        ThemeMode.DARK -> stringResource(R.string.settings_theme_dark_subtitle)
                                     }
                                     Text(
                                         text = themeSubtitle,
@@ -262,9 +274,9 @@ internal fun SettingsContent(
 
                             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 val options = listOf(
-                                    ThemeMode.SYSTEM to "Sistema",
-                                    ThemeMode.LIGHT to "Claro",
-                                    ThemeMode.DARK to "Oscuro"
+                                    ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                                    ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                                    ThemeMode.DARK to stringResource(R.string.settings_theme_dark)
                                 )
                                 options.forEachIndexed { index, (mode, label) ->
                                     SegmentedButton(
@@ -280,32 +292,85 @@ internal fun SettingsContent(
                                 }
                             }
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Language,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_language_title),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    val languageSubtitle = when (uiState.language) {
+                                        AppLanguage.SYSTEM -> stringResource(R.string.settings_language_system_subtitle)
+                                        AppLanguage.SPANISH -> stringResource(R.string.settings_language_spanish_subtitle)
+                                        AppLanguage.ENGLISH -> stringResource(R.string.settings_language_english_subtitle)
+                                    }
+                                    Text(
+                                        text = languageSubtitle,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                val languageOptions = listOf(
+                                    AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
+                                    AppLanguage.SPANISH to stringResource(R.string.settings_language_spanish),
+                                    AppLanguage.ENGLISH to stringResource(R.string.settings_language_english)
+                                )
+                                languageOptions.forEachIndexed { index, (lang, label) ->
+                                    SegmentedButton(
+                                        selected = uiState.language == lang,
+                                        onClick = { onSelectLanguage(lang) },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = languageOptions.size
+                                        )
+                                    ) {
+                                        Text(label)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             item {
-                SectionHeader(title = "Datos y categorías")
+                SectionHeader(title = stringResource(R.string.settings_section_data))
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 20.dp) {
                     Column {
                         SettingsActionRow(
                             icon = Icons.Outlined.Category,
-                            title = "Gestionar categorías",
-                            subtitle = "Crear, editar o eliminar categorías",
+                            title = stringResource(R.string.settings_manage_categories_title),
+                            subtitle = stringResource(R.string.settings_manage_categories_subtitle),
                             onClick = onManageCategoriesClick
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         SettingsActionRow(
                             icon = Icons.Outlined.DeleteForever,
-                            title = "Eliminar todos los datos",
-                            subtitle = "Reiniciar la base de datos local",
+                            title = stringResource(R.string.settings_clear_data_title),
+                            subtitle = stringResource(R.string.settings_clear_data_subtitle),
                             tint = financeColors.expense,
                             onClick = onOpenClearDataDialog
                         )
@@ -314,26 +379,22 @@ internal fun SettingsContent(
             }
 
             item {
-                SectionHeader(title = "Acerca de")
+                SectionHeader(title = stringResource(R.string.settings_section_about))
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                ) {
+                MoneyTrackCard(cornerRadius = 20.dp) {
                     Column {
                         SettingsInfoRow(
                             icon = Icons.Outlined.Info,
-                            title = "MoneyTrack",
-                            subtitle = "Versión ${uiState.appVersion} • Gestor financiero personal"
+                            title = stringResource(R.string.app_name),
+                            subtitle = stringResource(R.string.settings_version_subtitle, uiState.appVersion)
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         SettingsInfoRow(
                             icon = Icons.Outlined.Security,
-                            title = "Privacidad y almacenamiento",
-                            subtitle = "Todos los datos se almacenan localmente sin conexión a Internet"
+                            title = stringResource(R.string.settings_privacy_title),
+                            subtitle = stringResource(R.string.settings_privacy_subtitle)
                         )
                     }
                 }
@@ -343,8 +404,6 @@ internal fun SettingsContent(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
-
-        SnackbarHost(hostState = snackbarHostState)
     }
 }
 

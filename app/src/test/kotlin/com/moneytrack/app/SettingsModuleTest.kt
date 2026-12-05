@@ -5,6 +5,7 @@ import com.moneytrack.app.data.preferences.DataStorePreferencesRepository
 import com.moneytrack.app.data.preferences.PreferencesConfig
 import com.moneytrack.app.data.preferences.PreferencesRepository
 import com.moneytrack.app.data.preferences.UserPreferences
+import com.moneytrack.app.domain.model.AppLanguage
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
 import com.moneytrack.app.ui.settings.SettingsViewModel
@@ -59,19 +60,23 @@ class SettingsModuleTest {
         val repo1 = DataStorePreferencesRepository(dataStore)
         assertEquals(CurrencyCode.COP, repo1.userPreferences.first().currency)
         assertEquals(ThemeMode.SYSTEM, repo1.userPreferences.first().themeMode)
+        assertEquals(AppLanguage.SYSTEM, repo1.userPreferences.first().language)
 
         repo1.setCurrency(CurrencyCode.USD)
         repo1.setThemeMode(ThemeMode.DARK)
+        repo1.setLanguage(AppLanguage.ENGLISH)
 
         val repo2 = DataStorePreferencesRepository(dataStore)
         val restored = repo2.userPreferences.first()
         assertEquals(CurrencyCode.USD, restored.currency)
         assertEquals(ThemeMode.DARK, restored.themeMode)
+        assertEquals(AppLanguage.ENGLISH, restored.language)
 
         repo2.resetToDefaults()
         val afterReset = repo2.userPreferences.first()
         assertEquals(PreferencesConfig.DEFAULT_CURRENCY, afterReset.currency)
         assertEquals(PreferencesConfig.DEFAULT_THEME_MODE, afterReset.themeMode)
+        assertEquals(PreferencesConfig.DEFAULT_LANGUAGE, afterReset.language)
     }
 
     @Test
@@ -105,6 +110,13 @@ class SettingsModuleTest {
         vm.selectThemeMode(ThemeMode.LIGHT)
         assertEquals(ThemeMode.LIGHT, vm.uiState.value.themeMode)
 
+        // Change language to ENGLISH and SPANISH
+        assertEquals(AppLanguage.SYSTEM, vm.uiState.value.language)
+        vm.selectLanguage(AppLanguage.ENGLISH)
+        assertEquals(AppLanguage.ENGLISH, vm.uiState.value.language)
+        vm.selectLanguage(AppLanguage.SPANISH)
+        assertEquals(AppLanguage.SPANISH, vm.uiState.value.language)
+
         // Open and cancel clear data confirmation
         vm.setShowClearDataDialog(true)
         assertTrue(vm.uiState.value.showClearDataDialog)
@@ -133,6 +145,10 @@ private class InMemoryPreferencesRepository : PreferencesRepository {
 
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         state.update { it.copy(themeMode = themeMode) }
+    }
+
+    override suspend fun setLanguage(language: AppLanguage) {
+        state.update { it.copy(language = language) }
     }
 
     override suspend fun resetToDefaults() {

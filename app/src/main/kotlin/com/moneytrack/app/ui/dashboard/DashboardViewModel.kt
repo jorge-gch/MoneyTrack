@@ -16,16 +16,22 @@ import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Immutable
 data class DashboardUiState(
+    val isLoading: Boolean = false,
     val currentMonthLabel: String = Formatters.formatMonthYear(
         LocalDate.now().monthValue,
         LocalDate.now().year
@@ -40,52 +46,73 @@ data class DashboardUiState(
     val activeBudgetAlertsCount: Int = 0
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
     transactionRepository: TransactionRepository,
     budgetRepository: BudgetRepository,
     categoryRepository: CategoryRepository,
-    currentDateProvider: () -> LocalDate = { LocalDate.now() },
+    private val currentDateProvider: () -> LocalDate = { LocalDate.now() },
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
-    private val currentDate = currentDateProvider()
-    private val currentMonth = currentDate.monthValue
-    private val currentYear = currentDate.year
+    private val currentDateFlow = MutableStateFlow(currentDateProvider())
 
     init {
         viewModelScope.launch {
-            categoryRepository.ensureDefaultCategoriesSeeded()
+            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
-    val uiState: StateFlow<DashboardUiState> = combine(
-        transactionRepository.observeAll(),
-        budgetRepository.observeByMonthAndYear(currentMonth, currentYear)
-    ) { transactions, budgets ->
-        val totalIncomeAllTime = transactions
-            .filter { it.type == TransactionType.INCOME }
-            .sumOf { it.amount }
-        val totalExpenseAllTime = transactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
-        val totalBalance = totalIncomeAllTime - totalExpenseAllTime
-
-        val currentMonthTransactions = transactions.filter { tx ->
-            val date = Formatters.millisToLocalDate(tx.dateMillis)
-            date.monthValue == currentMonth && date.year == currentYear
+    fun refreshCurrentDate() {
+        val today = currentDateProvider()
+        if (currentDateFlow.value != today) {
+            currentDateFlow.value = today
         }
+    }
 
-        val monthlyIncome = currentMonthTransactions
-            .filter { it.type == TransactionType.INCOME }
-            .sumOf { it.amount }
-        val monthlyExpense = currentMonthTransactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
+    private val selectedMonthYear = currentDateFlow
+        .map { it.monthValue to it.year }
+        .distinctUntilChanged()
+
+    private val budgetsForCurrentMonth = selectedMonthYear.flatMapLatest { (month, year) ->
+        budgetRepository.observeByMonthAndYear(month, year)
+    }
+
+    private val currentMonthTransactions = selectedMonthYear.flatMapLatest { (month, year) ->
+        val startDate = LocalDate.of(year, month, 1)
+        val startMillis = Formatters.localDateToMillis(startDate)
+        val endMillis = Formatters.localDateToMillis(startDate.plusMonths(1))
+        transactionRepository.observeBetweenDates(startMillis, endMillis)
+    }
+
+    private val allTimeTotals = combine(
+        transactionRepository.observeTotalByType(TransactionType.INCOME),
+        transactionRepository.observeTotalByType(TransactionType.EXPENSE)
+    ) { totalIncome, totalExpense ->
+        totalIncome - totalExpense
+    }
+
+    val uiState: StateFlow<DashboardUiState> = combine(
+        selectedMonthYear,
+        allTimeTotals,
+        currentMonthTransactions,
+        transactionRepository.observeRecent(5),
+        budgetsForCurrentMonth
+    ) { (currentMonth, currentYear), totalBalance, monthlyTransactions, recentTxs, budgets ->
+        var monthlyIncome = 0.0
+        var monthlyExpense = 0.0
+        val monthlyExpenseByCategory = LinkedHashMap<Long, MutableList<Transaction>>()
+
+        for (tx in monthlyTransactions) {
+            when (tx.type) {
+                TransactionType.INCOME -> monthlyIncome += tx.amount
+                TransactionType.EXPENSE -> {
+                    monthlyExpense += tx.amount
+                    monthlyExpenseByCategory.getOrPut(tx.category.id) { mutableListOf() }.add(tx)
+                }
+            }
+        }
         val monthlyBalance = monthlyIncome - monthlyExpense
-
-        val monthlyExpenseByCategory = currentMonthTransactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .groupBy { it.category.id }
 
         val slices = if (monthlyExpense > 0.0) {
             monthlyExpenseByCategory.values
@@ -119,7 +146,7 @@ class DashboardViewModel(
                     .thenBy { it.id }
             )
 
-        val recentTransactions = transactions
+        val recentTransactions = recentTxs
             .sortedWith(
                 compareByDescending<Transaction> { it.dateMillis }
                     .thenByDescending { it.id }
@@ -130,6 +157,7 @@ class DashboardViewModel(
         val alertsCount = budgetUiModels.count { it.alertLevel != BudgetAlertLevel.NORMAL }
 
         DashboardUiState(
+            isLoading = false,
             currentMonthLabel = Formatters.formatMonthYear(currentMonth, currentYear),
             totalBalance = totalBalance,
             monthlyIncome = monthlyIncome,
@@ -146,7 +174,11 @@ class DashboardViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DashboardUiState(
-                currentMonthLabel = Formatters.formatMonthYear(currentMonth, currentYear)
+                isLoading = true,
+                currentMonthLabel = Formatters.formatMonthYear(
+                    currentDateFlow.value.monthValue,
+                    currentDateFlow.value.year
+                )
             )
         )
 }

@@ -1,5 +1,9 @@
 package com.moneytrack.app.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -91,7 +95,7 @@ fun MoneyTrackNavHost(
                                 onClick = { navigateToTopLevel(destination.route) },
                                 icon = {
                                     Icon(
-                                        imageVector = destination.icon,
+                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                                         contentDescription = label
                                     )
                                 },
@@ -129,7 +133,7 @@ fun MoneyTrackNavHost(
                                 onClick = { navigateToTopLevel(destination.route) },
                                 icon = {
                                     Icon(
-                                        imageVector = destination.icon,
+                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                                         contentDescription = label
                                     )
                                 },
@@ -155,6 +159,10 @@ fun MoneyTrackNavHost(
                     NavHost(
                         navController = navController,
                         startDestination = MoneyTrackRoute.Dashboard,
+                        enterTransition = { fadeIn(animationSpec = tween(220)) },
+                        exitTransition = { fadeOut(animationSpec = tween(180)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(220)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(180)) },
                         modifier = Modifier
                             .fillMaxHeight()
                             .widthIn(max = MAX_CONTENT_WIDTH)
@@ -200,7 +208,32 @@ fun MoneyTrackNavHost(
                                 }
                             )
                         }
-                        composable<MoneyTrackRoute.AddEditTransaction> { backStackEntry ->
+                        composable<MoneyTrackRoute.AddEditTransaction>(
+                            enterTransition = {
+                                slideIntoContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(260)
+                                ) + fadeIn(animationSpec = tween(220))
+                            },
+                            exitTransition = {
+                                slideOutOfContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(220)
+                                ) + fadeOut(animationSpec = tween(180))
+                            },
+                            popEnterTransition = {
+                                slideIntoContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(240)
+                                ) + fadeIn(animationSpec = tween(200))
+                            },
+                            popExitTransition = {
+                                slideOutOfContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(240)
+                                ) + fadeOut(animationSpec = tween(180))
+                            }
+                        ) { backStackEntry ->
                             val route = backStackEntry.toRoute<MoneyTrackRoute.AddEditTransaction>()
                             AddEditTransactionScreen(
                                 transactionId = route.transactionId,
@@ -226,7 +259,20 @@ fun MoneyTrackNavHost(
                                 }
                             )
                         }
-                        composable<MoneyTrackRoute.Categories> {
+                        composable<MoneyTrackRoute.Categories>(
+                            enterTransition = {
+                                slideIntoContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(260)
+                                ) + fadeIn(animationSpec = tween(220))
+                            },
+                            popExitTransition = {
+                                slideOutOfContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(240)
+                                ) + fadeOut(animationSpec = tween(180))
+                            }
+                        ) {
                             CategoriesScreen(
                                 onNavigateBack = { navController.popBackStack() }
                             )

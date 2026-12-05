@@ -13,11 +13,13 @@ import com.moneytrack.app.ui.model.MonthlyComparisonPoint
 import com.moneytrack.app.ui.model.StatisticsPeriod
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
@@ -41,36 +43,106 @@ data class StatisticsUiState(
     val expenseSlices: List<CategoryExpenseSlice> = emptyList()
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(
-    transactionRepository: TransactionRepository,
+    private val transactionRepository: TransactionRepository,
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(StatisticsPeriod.LAST_6_MONTHS)
-    private val spanishLocale: Locale = Locale.Builder().setLanguage("es").setRegion("CO").build()
 
-    val uiState: StateFlow<StatisticsUiState> = combine(
-        transactionRepository.observeAll(),
-        selectedPeriod
-    ) { transactions, period ->
-        val now = LocalDate.now()
-        val currentYm = YearMonth.of(now.year, now.monthValue)
-
-        val monthBuckets = buildMonthBuckets(
-            transactions = transactions,
-            period = period,
-            currentYm = currentYm
+    val uiState: StateFlow<StatisticsUiState> = selectedPeriod
+        .flatMapLatest { period ->
+            val now = LocalDate.now()
+            val currentYm = YearMonth.of(now.year, now.monthValue)
+            val sourceFlow = observeTransactionsForPeriod(period, currentYm)
+            sourceFlow.map { transactions ->
+                computeStatistics(
+                    transactions = transactions,
+                    period = period,
+                    currentYm = currentYm
+                )
+            }
+        }
+        .flowOn(computeDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = StatisticsUiState()
         )
 
+    fun selectPeriod(period: StatisticsPeriod) {
+        selectedPeriod.value = period
+    }
+
+    private fun observeTransactionsForPeriod(
+        period: StatisticsPeriod,
+        currentYm: YearMonth
+    ) = if (period == StatisticsPeriod.ALL_TIME) {
+        transactionRepository.observeAll()
+    } else {
+        val previousYm = currentYm.minusMonths(1)
+        val rangeStartYm = when (period) {
+            StatisticsPeriod.THIS_MONTH -> previousYm
+            StatisticsPeriod.LAST_3_MONTHS -> currentYm.minusMonths(2)
+            StatisticsPeriod.LAST_6_MONTHS -> currentYm.minusMonths(5)
+            StatisticsPeriod.THIS_YEAR -> minOf(YearMonth.of(currentYm.year, 1), previousYm)
+            StatisticsPeriod.ALL_TIME -> previousYm
+        }
+        val startMillis = Formatters.localDateToMillis(rangeStartYm.atDay(1))
+        val endMillis = Formatters.localDateToMillis(currentYm.plusMonths(1).atDay(1))
+        transactionRepository.observeBetweenDates(startMillis, endMillis)
+    }
+
+    private fun computeStatistics(
+        transactions: List<Transaction>,
+        period: StatisticsPeriod,
+        currentYm: YearMonth
+    ): StatisticsUiState {
+        val byMonth = HashMap<YearMonth, MutableList<Pair<Transaction, LocalDate>>>()
+        var minYm: YearMonth? = null
+        var maxYm: YearMonth? = null
+
+        for (tx in transactions) {
+            val date = Formatters.millisToLocalDate(tx.dateMillis)
+            val ym = YearMonth.of(date.year, date.monthValue)
+            byMonth.getOrPut(ym) { mutableListOf() }.add(tx to date)
+            if (minYm == null || ym.isBefore(minYm)) minYm = ym
+            if (maxYm == null || ym.isAfter(maxYm)) maxYm = ym
+        }
+
+        val monthBuckets = buildMonthBuckets(
+            period = period,
+            currentYm = currentYm,
+            minTxYm = minYm,
+            maxTxYm = maxYm
+        )
+
+        var totalIncome = 0.0
+        var totalExpense = 0.0
+        val expenseByCategory = LinkedHashMap<Long, MutableList<Transaction>>()
+
         val monthlySeries = monthBuckets.map { ym ->
-            val monthTx = transactions.filter { tx ->
-                val date = Formatters.millisToLocalDate(tx.dateMillis)
-                date.year == ym.year && date.monthValue == ym.monthValue
+            val monthEntries = byMonth[ym].orEmpty()
+            var monthIncome = 0.0
+            var monthExpense = 0.0
+            for ((tx, _) in monthEntries) {
+                when (tx.type) {
+                    TransactionType.INCOME -> monthIncome += tx.amount
+                    TransactionType.EXPENSE -> {
+                        monthExpense += tx.amount
+                        expenseByCategory.getOrPut(tx.category.id) { mutableListOf() }.add(tx)
+                    }
+                }
             }
+            totalIncome += monthIncome
+            totalExpense += monthExpense
+
+            val displayLocale = Formatters.currentDisplayLocale()
             val monthLabel = ym.month
-                .getDisplayName(TextStyle.SHORT, spanishLocale)
+                .getDisplayName(TextStyle.SHORT, displayLocale)
                 .replace(".", "")
-                .replaceFirstChar { it.titlecase(spanishLocale) }
+                .replaceFirstChar { it.titlecase(displayLocale) }
             val label = if (period == StatisticsPeriod.ALL_TIME && ym.year != currentYm.year) {
                 "$monthLabel ${ym.year % 100}"
             } else {
@@ -78,44 +150,27 @@ class StatisticsViewModel(
             }
             MonthlyComparisonPoint(
                 label = label,
-                income = monthTx.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-                expense = monthTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+                income = monthIncome,
+                expense = monthExpense
             )
         }
 
-        val bucketSet = monthBuckets.toSet()
-        val periodTransactions = transactions.filter { tx ->
-            val date = Formatters.millisToLocalDate(tx.dateMillis)
-            YearMonth.of(date.year, date.monthValue) in bucketSet
+        var currentMonthIncome = 0.0
+        var currentMonthExpense = 0.0
+        for ((tx, _) in byMonth[currentYm].orEmpty()) {
+            when (tx.type) {
+                TransactionType.INCOME -> currentMonthIncome += tx.amount
+                TransactionType.EXPENSE -> currentMonthExpense += tx.amount
+            }
         }
-
-        val totalIncome = periodTransactions
-            .filter { it.type == TransactionType.INCOME }
-            .sumOf { it.amount }
-        val totalExpense = periodTransactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
-
-        val currentMonthTx = transactions.filter { tx ->
-            val date = Formatters.millisToLocalDate(tx.dateMillis)
-            date.year == currentYm.year && date.monthValue == currentYm.monthValue
-        }
-        val currentMonthIncome = currentMonthTx
-            .filter { it.type == TransactionType.INCOME }
-            .sumOf { it.amount }
-        val currentMonthExpense = currentMonthTx
-            .filter { it.type == TransactionType.EXPENSE }
-            .sumOf { it.amount }
 
         val previousYm = currentYm.minusMonths(1)
-        val previousMonthExpense = transactions
-            .filter { tx ->
-                val date = Formatters.millisToLocalDate(tx.dateMillis)
-                tx.type == TransactionType.EXPENSE &&
-                    date.year == previousYm.year &&
-                    date.monthValue == previousYm.monthValue
+        var previousMonthExpense = 0.0
+        for ((tx, _) in byMonth[previousYm].orEmpty()) {
+            if (tx.type == TransactionType.EXPENSE) {
+                previousMonthExpense += tx.amount
             }
-            .sumOf { it.amount }
+        }
 
         val hasPreviousComparison = previousMonthExpense > 0.0
         val deltaPercent = if (hasPreviousComparison) {
@@ -125,19 +180,13 @@ class StatisticsViewModel(
         }
 
         val expenseEvolutionSeries = if (monthBuckets.size == 1) {
-            buildWeeklySeriesForMonth(
-                transactions = transactions,
-                targetMonth = monthBuckets.first()
-            )
+            buildWeeklySeriesForMonth(byMonth[monthBuckets.first()].orEmpty())
         } else {
             monthlySeries
         }
 
         val slices = if (totalExpense > 0.0) {
-            periodTransactions
-                .filter { it.type == TransactionType.EXPENSE }
-                .groupBy { it.category.id }
-                .values
+            expenseByCategory.values
                 .map { group ->
                     val amount = group.sumOf { it.amount }
                     CategoryExpenseSlice(
@@ -151,7 +200,7 @@ class StatisticsViewModel(
             emptyList()
         }
 
-        StatisticsUiState(
+        return StatisticsUiState(
             selectedPeriod = period,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
@@ -167,21 +216,12 @@ class StatisticsViewModel(
             expenseSlices = slices
         )
     }
-        .flowOn(computeDispatcher)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = StatisticsUiState()
-        )
-
-    fun selectPeriod(period: StatisticsPeriod) {
-        selectedPeriod.value = period
-    }
 
     private fun buildMonthBuckets(
-        transactions: List<Transaction>,
         period: StatisticsPeriod,
-        currentYm: YearMonth
+        currentYm: YearMonth,
+        minTxYm: YearMonth?,
+        maxTxYm: YearMonth?
     ): List<YearMonth> {
         return when (period) {
             StatisticsPeriod.THIS_MONTH -> listOf(currentYm)
@@ -191,12 +231,8 @@ class StatisticsViewModel(
                 YearMonth.of(currentYm.year, month)
             }
             StatisticsPeriod.ALL_TIME -> {
-                val txMonths = transactions.map { tx ->
-                    val date = Formatters.millisToLocalDate(tx.dateMillis)
-                    YearMonth.of(date.year, date.monthValue)
-                }
-                val minYm = txMonths.minOrNull() ?: currentYm
-                val maxYm = maxOf(txMonths.maxOrNull() ?: currentYm, currentYm)
+                val minYm = minTxYm ?: currentYm
+                val maxYm = maxOf(maxTxYm ?: currentYm, currentYm)
                 val boundedStart = maxOf(minYm, maxYm.minusMonths(23))
                 val buckets = mutableListOf<YearMonth>()
                 var cursor = boundedStart
@@ -210,28 +246,30 @@ class StatisticsViewModel(
     }
 
     private fun buildWeeklySeriesForMonth(
-        transactions: List<Transaction>,
-        targetMonth: YearMonth
+        monthEntries: List<Pair<Transaction, LocalDate>>
     ): List<MonthlyComparisonPoint> {
-        val weekRanges = listOf(
-            "Sem 1" to (1..7),
-            "Sem 2" to (8..14),
-            "Sem 3" to (15..21),
-            "Sem 4" to (22..31)
-        )
-        val monthTransactions = transactions.filter { tx ->
-            val date = Formatters.millisToLocalDate(tx.dateMillis)
-            date.year == targetMonth.year && date.monthValue == targetMonth.monthValue
-        }
-        return weekRanges.map { (label, days) ->
-            val weekTx = monthTransactions.filter { tx ->
-                val day = Formatters.millisToLocalDate(tx.dateMillis).dayOfMonth
-                day in days
+        val weekIncomes = DoubleArray(4)
+        val weekExpenses = DoubleArray(4)
+
+        for ((tx, date) in monthEntries) {
+            val bucket = when (date.dayOfMonth) {
+                in 1..7 -> 0
+                in 8..14 -> 1
+                in 15..21 -> 2
+                else -> 3
             }
+            when (tx.type) {
+                TransactionType.INCOME -> weekIncomes[bucket] += tx.amount
+                TransactionType.EXPENSE -> weekExpenses[bucket] += tx.amount
+            }
+        }
+
+        val labels = arrayOf("Sem 1", "Sem 2", "Sem 3", "Sem 4")
+        return List(4) { index ->
             MonthlyComparisonPoint(
-                label = label,
-                income = weekTx.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-                expense = weekTx.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+                label = labels[index],
+                income = weekIncomes[index],
+                expense = weekExpenses[index]
             )
         }
     }

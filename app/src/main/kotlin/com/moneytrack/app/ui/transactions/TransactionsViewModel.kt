@@ -47,6 +47,7 @@ private data class TransactionFilterParams(
 
 @Immutable
 data class TransactionsUiState(
+    val isLoading: Boolean = false,
     val allTransactions: List<TransactionUiModel> = emptyList(),
     val filteredTransactions: List<TransactionUiModel> = emptyList(),
     val categories: List<CategoryUiModel> = emptyList(),
@@ -62,7 +63,8 @@ data class TransactionsUiState(
     val filteredIncome: Double = 0.0,
     val filteredExpense: Double = 0.0,
     val filteredBalance: Double = 0.0,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val canUndoDelete: Boolean = false
 ) {
     val hasActiveFilters: Boolean
         get() = searchQuery.isNotBlank() ||
@@ -82,6 +84,7 @@ class TransactionsViewModel(
 
     private val filterParams = MutableStateFlow(TransactionFilterParams())
     private val statusMessageFlow = MutableStateFlow<String?>(null)
+    private val lastDeletedTransactionFlow = MutableStateFlow<TransactionUiModel?>(null)
 
     init {
         viewModelScope.launch {
@@ -93,8 +96,9 @@ class TransactionsViewModel(
         transactionRepository.observeAll(),
         categoryRepository.observeAll(),
         filterParams,
-        statusMessageFlow
-    ) { transactions, categories, params, statusMessage ->
+        statusMessageFlow,
+        lastDeletedTransactionFlow
+    ) { transactions, categories, params, statusMessage, lastDeleted ->
         val txUiModels = transactions.map { it.toUiModel() }
         val categoryUiModels = categories.map { it.toUiModel() }
         val filterableCategories = when (params.typeFilter) {
@@ -156,6 +160,7 @@ class TransactionsViewModel(
         val availableMonths = buildAvailableMonthYears(txUiModels)
 
         TransactionsUiState(
+            isLoading = false,
             allTransactions = txUiModels,
             filteredTransactions = sorted,
             categories = categoryUiModels,
@@ -171,14 +176,15 @@ class TransactionsViewModel(
             filteredIncome = income,
             filteredExpense = expense,
             filteredBalance = income - expense,
-            statusMessage = statusMessage
+            statusMessage = statusMessage,
+            canUndoDelete = lastDeleted != null
         )
     }
         .flowOn(computeDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = TransactionsUiState()
+            initialValue = TransactionsUiState(isLoading = true)
         )
 
     fun updateSearchQuery(query: String) {
@@ -233,14 +239,43 @@ class TransactionsViewModel(
     }
 
     fun deleteTransaction(transactionId: Long) {
+        val snapshot = uiState.value.allTransactions.firstOrNull { it.id == transactionId }
         viewModelScope.launch {
-            transactionRepository.deleteTransaction(transactionId)
-            statusMessageFlow.value = "Transacción eliminada"
+            runCatching {
+                transactionRepository.deleteTransaction(transactionId)
+            }.onSuccess {
+                lastDeletedTransactionFlow.value = snapshot
+                statusMessageFlow.value = "Transacción eliminada"
+            }.onFailure {
+                lastDeletedTransactionFlow.value = null
+                statusMessageFlow.value = "No se pudo eliminar la transacción"
+            }
+        }
+    }
+
+    fun undoDeleteTransaction() {
+        val toRestore = lastDeletedTransactionFlow.value ?: return
+        lastDeletedTransactionFlow.value = null
+        viewModelScope.launch {
+            runCatching {
+                transactionRepository.insertTransaction(
+                    id = 0L,
+                    description = toRestore.description,
+                    amount = toRestore.amount,
+                    type = toRestore.type,
+                    categoryId = toRestore.category.id,
+                    dateMillis = toRestore.dateMillis,
+                    note = toRestore.note
+                )
+            }.onFailure {
+                statusMessageFlow.value = "No se pudo restaurar la transacción"
+            }
         }
     }
 
     fun consumeStatusMessage() {
         statusMessageFlow.value = null
+        lastDeletedTransactionFlow.value = null
     }
 
     private fun buildAvailableMonthYears(transactions: List<TransactionUiModel>): List<Pair<Int, Int>> {

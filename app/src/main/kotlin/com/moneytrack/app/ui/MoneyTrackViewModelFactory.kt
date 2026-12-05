@@ -3,6 +3,7 @@ package com.moneytrack.app.ui
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room.withTransaction
 import com.moneytrack.app.MoneyTrackApp
 import com.moneytrack.app.ui.budgets.BudgetsViewModel
 import com.moneytrack.app.ui.categories.CategoriesViewModel
@@ -44,7 +45,8 @@ object MoneyTrackViewModelFactory {
             val container = app.container
             CategoriesViewModel(
                 categoryRepository = container.categoryRepository,
-                transactionRepository = container.transactionRepository
+                transactionRepository = container.transactionRepository,
+                runInTransaction = { block -> container.database.withTransaction { block() } }
             )
         }
         initializer {

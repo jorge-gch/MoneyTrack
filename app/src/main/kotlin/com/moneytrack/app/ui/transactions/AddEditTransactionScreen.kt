@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,8 +28,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,11 +38,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,15 +54,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.MoneyTrackViewModelFactory
+import com.moneytrack.app.ui.components.MoneyTrackDatePickerDialog
 import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
@@ -82,6 +85,7 @@ fun AddEditTransactionScreen(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.savedSuccess) {
         if (uiState.savedSuccess) {
@@ -90,9 +94,16 @@ fun AddEditTransactionScreen(
         }
     }
 
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.consumeStatusMessage()
+    }
+
     AddEditTransactionContent(
         uiState = uiState,
         currency = currency,
+        snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onTypeSelect = viewModel::selectType,
         onAmountChange = viewModel::updateAmount,
@@ -122,46 +133,28 @@ internal fun AddEditTransactionContent(
     onSaveClick: () -> Unit,
     onDeleteConfirm: () -> Unit,
     onManageCategoriesClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val financeColors = MoneyTrackTheme.financeColors
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val initialUtcMillis = remember(uiState.dateMillis) {
-            Formatters.localMillisToUtcDatePickerMillis(uiState.dateMillis)
-        }
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis
-                            ?.let(Formatters::utcDatePickerMillisToLocalMillis)
-                            ?.let(onDateChange)
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("Aceptar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancelar")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        MoneyTrackDatePickerDialog(
+            initialLocalMillis = uiState.dateMillis,
+            confirmLabel = stringResource(R.string.action_accept),
+            dismissLabel = stringResource(R.string.action_cancel),
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { selectedMillis -> selectedMillis?.let(onDateChange) }
+        )
     }
 
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Eliminar transacción") },
-            text = { Text("¿Deseas eliminar esta transacción? Esta acción actualizará tus totales.") },
+            title = { Text(stringResource(R.string.transactions_delete_title)) },
+            text = { Text(stringResource(R.string.tx_delete_confirm_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -169,12 +162,12 @@ internal fun AddEditTransactionContent(
                         onDeleteConfirm()
                     }
                 ) {
-                    Text("Eliminar", color = financeColors.expense)
+                    Text(stringResource(R.string.action_delete), color = financeColors.expense)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -183,12 +176,17 @@ internal fun AddEditTransactionContent(
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Text(
-                        text = if (uiState.isEditMode) "Editar transacción" else "Nueva transacción",
+                        text = if (uiState.isEditMode) {
+                            stringResource(R.string.tx_edit_title)
+                        } else {
+                            stringResource(R.string.tx_new_title)
+                        },
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -196,7 +194,7 @@ internal fun AddEditTransactionContent(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Volver"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 },
@@ -208,7 +206,7 @@ internal fun AddEditTransactionContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "Eliminar transacción",
+                                contentDescription = stringResource(R.string.transactions_delete_title),
                                 tint = financeColors.expense
                             )
                         }
@@ -242,17 +240,17 @@ internal fun AddEditTransactionContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Transacción no encontrada",
+                            text = stringResource(R.string.tx_not_found_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Es posible que este movimiento haya sido eliminado.",
+                            text = stringResource(R.string.tx_not_found_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(onClick = onNavigateBack) {
-                            Text("Volver")
+                            Text(stringResource(R.string.action_back))
                         }
                     }
                 }
@@ -263,6 +261,7 @@ internal fun AddEditTransactionContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
+                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -270,8 +269,8 @@ internal fun AddEditTransactionContent(
                     // Selector de tipo (Gasto / Ingreso)
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         val options = listOf(
-                            TransactionType.EXPENSE to "Gasto",
-                            TransactionType.INCOME to "Ingreso"
+                            TransactionType.EXPENSE to stringResource(R.string.type_expense),
+                            TransactionType.INCOME to stringResource(R.string.type_income)
                         )
                         options.forEachIndexed { index, (type, label) ->
                             val selected = uiState.type == type
@@ -304,7 +303,7 @@ internal fun AddEditTransactionContent(
                         value = uiState.amountText,
                         onValueChange = onAmountChange,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Cantidad (${currency.code})") },
+                        label = { Text(stringResource(R.string.tx_amount_label, currency.code)) },
                         prefix = {
                             Text(
                                 text = "${currency.symbol} ",
@@ -325,8 +324,8 @@ internal fun AddEditTransactionContent(
                         value = uiState.description,
                         onValueChange = onDescriptionChange,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Descripción") },
-                        placeholder = { Text("Ej. Almuerzo, Salario, Transporte") },
+                        label = { Text(stringResource(R.string.tx_description_label)) },
+                        placeholder = { Text(stringResource(R.string.tx_description_placeholder)) },
                         isError = uiState.descriptionError != null,
                         supportingText = uiState.descriptionError?.let { error -> { Text(error) } },
                         singleLine = true,
@@ -341,12 +340,12 @@ internal fun AddEditTransactionContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Categoría",
+                                text = stringResource(R.string.tx_category_label),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             TextButton(onClick = onManageCategoriesClick) {
-                                Text("Administrar")
+                                Text(stringResource(R.string.action_manage))
                             }
                         }
 
@@ -357,7 +356,7 @@ internal fun AddEditTransactionContent(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "No hay categorías disponibles para este tipo. Crea una en Administrar.",
+                                    text = stringResource(R.string.tx_no_categories),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(12.dp)
@@ -380,11 +379,11 @@ internal fun AddEditTransactionContent(
                                         color = if (isSelected) {
                                             catColor.copy(alpha = 0.18f)
                                         } else {
-                                            MaterialTheme.colorScheme.surface
+                                            MaterialTheme.colorScheme.surfaceContainerLow
                                         },
                                         border = BorderStroke(
                                             width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = if (isSelected) catColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                            color = if (isSelected) catColor else MaterialTheme.colorScheme.outlineVariant
                                         )
                                     ) {
                                         Row(
@@ -427,7 +426,7 @@ internal fun AddEditTransactionContent(
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { showDatePicker = true },
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                     ) {
                         Row(
@@ -439,7 +438,7 @@ internal fun AddEditTransactionContent(
                         ) {
                             Column {
                                 Text(
-                                    text = "Fecha",
+                                    text = stringResource(R.string.tx_date_label),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -451,7 +450,7 @@ internal fun AddEditTransactionContent(
                             }
                             Icon(
                                 imageVector = Icons.Outlined.CalendarToday,
-                                contentDescription = "Seleccionar fecha",
+                                contentDescription = stringResource(R.string.tx_select_date),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -462,8 +461,8 @@ internal fun AddEditTransactionContent(
                         value = uiState.note,
                         onValueChange = onNoteChange,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Nota (opcional)") },
-                        placeholder = { Text("Detalles adicionales del movimiento...") },
+                        label = { Text(stringResource(R.string.tx_note_label)) },
+                        placeholder = { Text(stringResource(R.string.tx_note_placeholder)) },
                         supportingText = {
                             Text("${uiState.note.length}/${AddEditTransactionViewModel.MAX_NOTE_LENGTH}")
                         },
@@ -489,7 +488,11 @@ internal fun AddEditTransactionContent(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (uiState.isEditMode) "Guardar cambios" else "Registrar transacción",
+                            text = if (uiState.isEditMode) {
+                                stringResource(R.string.tx_save_changes)
+                            } else {
+                                stringResource(R.string.tx_register)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )

@@ -21,7 +21,8 @@ interface BudgetRepository {
 }
 
 class RoomBudgetRepository(
-    private val budgetDao: BudgetDao
+    private val budgetDao: BudgetDao,
+    private val runInTransaction: suspend (suspend () -> Long) -> Long = { it() }
 ) : BudgetRepository {
 
     override fun observeByMonthAndYear(month: Int, year: Int): Flow<List<Budget>> {
@@ -42,7 +43,7 @@ class RoomBudgetRepository(
         limitAmount: Double,
         month: Int,
         year: Int
-    ): Long {
+    ): Long = runInTransaction {
         val existingForSlot = if (categoryId == null) {
             budgetDao.getGeneralBudget(month, year)
         } else {
@@ -62,7 +63,7 @@ class RoomBudgetRepository(
             month = month,
             year = year
         )
-        return if (targetId == 0L) {
+        if (targetId == 0L) {
             budgetDao.insert(entity)
         } else {
             budgetDao.update(entity)

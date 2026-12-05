@@ -1,11 +1,13 @@
 package com.moneytrack.app.ui.transactions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
 import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.domain.util.AmountInputSanitizer
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +17,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.time.LocalDate
 
 private data class TransactionFormDraft(
@@ -33,9 +34,11 @@ private data class TransactionFormDraft(
     val amountError: String? = null,
     val descriptionError: String? = null,
     val categoryError: String? = null,
+    val statusMessage: String? = null,
     val savedSuccess: Boolean = false
 )
 
+@Immutable
 data class AddEditTransactionUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -52,6 +55,7 @@ data class AddEditTransactionUiState(
     val amountError: String? = null,
     val descriptionError: String? = null,
     val categoryError: String? = null,
+    val statusMessage: String? = null,
     val savedSuccess: Boolean = false
 )
 
@@ -97,6 +101,7 @@ class AddEditTransactionViewModel(
             amountError = currentDraft.amountError,
             descriptionError = currentDraft.descriptionError,
             categoryError = currentDraft.categoryError,
+            statusMessage = currentDraft.statusMessage,
             savedSuccess = currentDraft.savedSuccess
         )
     }.stateIn(
@@ -117,7 +122,7 @@ class AddEditTransactionViewModel(
                 transactionId = transactionId
             )
             viewModelScope.launch {
-                val existing = transactionRepository.getById(transactionId)
+                val existing = runCatching { transactionRepository.getById(transactionId) }.getOrNull()
                 if (existing != null) {
                     draft.value = TransactionFormDraft(
                         isLoading = false,
@@ -234,16 +239,26 @@ class AddEditTransactionViewModel(
 
         draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            transactionRepository.insertTransaction(
-                id = currentUi.transactionId ?: 0L,
-                description = trimmedDescription,
-                amount = parsedAmount,
-                type = currentUi.type,
-                categoryId = categoryId,
-                dateMillis = currentUi.dateMillis,
-                note = currentUi.note.trim()
-            )
-            draft.update { it.copy(isSaving = false, savedSuccess = true) }
+            runCatching {
+                transactionRepository.insertTransaction(
+                    id = currentUi.transactionId ?: 0L,
+                    description = trimmedDescription,
+                    amount = parsedAmount,
+                    type = currentUi.type,
+                    categoryId = categoryId,
+                    dateMillis = currentUi.dateMillis,
+                    note = currentUi.note.trim()
+                )
+            }.onSuccess {
+                draft.update { it.copy(isSaving = false, savedSuccess = true) }
+            }.onFailure {
+                draft.update {
+                    it.copy(
+                        isSaving = false,
+                        statusMessage = "No se pudo guardar la transacción"
+                    )
+                }
+            }
         }
     }
 
@@ -253,8 +268,18 @@ class AddEditTransactionViewModel(
         if (!currentUi.isEditMode || currentUi.isSaving) return
         draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            transactionRepository.deleteTransaction(id)
-            draft.update { it.copy(isSaving = false, savedSuccess = true) }
+            runCatching {
+                transactionRepository.deleteTransaction(id)
+            }.onSuccess {
+                draft.update { it.copy(isSaving = false, savedSuccess = true) }
+            }.onFailure {
+                draft.update {
+                    it.copy(
+                        isSaving = false,
+                        statusMessage = "No se pudo eliminar la transacción"
+                    )
+                }
+            }
         }
     }
 
@@ -262,49 +287,22 @@ class AddEditTransactionViewModel(
         draft.update { it.copy(savedSuccess = false) }
     }
 
+    fun consumeStatusMessage() {
+        draft.update { it.copy(statusMessage = null) }
+    }
+
     companion object {
         const val MIN_DESCRIPTION_LENGTH = 2
         const val MAX_DESCRIPTION_LENGTH = 80
         const val MAX_NOTE_LENGTH = 250
-        const val MAX_INTEGER_DIGITS = 12
-        const val MAX_DECIMAL_DIGITS = 2
-        const val MAX_TRANSACTION_AMOUNT = 999_999_999_999.99
+        const val MAX_INTEGER_DIGITS = AmountInputSanitizer.MAX_INTEGER_DIGITS
+        const val MAX_DECIMAL_DIGITS = AmountInputSanitizer.MAX_DECIMAL_DIGITS
+        const val MAX_TRANSACTION_AMOUNT = AmountInputSanitizer.MAX_AMOUNT
 
-        internal fun sanitizeAmountInput(raw: String): String {
-            val normalized = raw.replace(',', '.')
-            val builder = StringBuilder()
-            var hasDecimalSeparator = false
-            var integerDigits = 0
-            var decimalDigits = 0
+        internal fun sanitizeAmountInput(raw: String): String =
+            AmountInputSanitizer.sanitize(raw)
 
-            for (ch in normalized) {
-                when {
-                    ch.isDigit() -> {
-                        if (!hasDecimalSeparator) {
-                            if (integerDigits < MAX_INTEGER_DIGITS) {
-                                builder.append(ch)
-                                integerDigits++
-                            }
-                        } else if (decimalDigits < MAX_DECIMAL_DIGITS) {
-                            builder.append(ch)
-                            decimalDigits++
-                        }
-                    }
-                    ch == '.' && !hasDecimalSeparator -> {
-                        if (builder.isEmpty()) {
-                            builder.append("0")
-                            integerDigits = 1
-                        }
-                        builder.append('.')
-                        hasDecimalSeparator = true
-                    }
-                }
-            }
-            return builder.toString()
-        }
-
-        internal fun formatEditableAmount(amount: Double): String {
-            return BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
-        }
+        internal fun formatEditableAmount(amount: Double): String =
+            AmountInputSanitizer.formatEditable(amount)
     }
 }

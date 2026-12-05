@@ -8,11 +8,11 @@ import com.moneytrack.app.data.repository.BudgetRepository
 import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.domain.util.AmountInputSanitizer
 import com.moneytrack.app.ui.model.BudgetAlertLevel
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
-import com.moneytrack.app.ui.transactions.AddEditTransactionViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -99,30 +101,39 @@ class BudgetsViewModel(
 
     init {
         viewModelScope.launch {
-            categoryRepository.ensureDefaultCategoriesSeeded()
+            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
-    private val budgetsForSelectedMonth = draftState.flatMapLatest { state ->
-        budgetRepository.observeByMonthAndYear(state.selectedMonth, state.selectedYear)
+    private val selectedMonthYear = draftState
+        .map { it.selectedMonth to it.selectedYear }
+        .distinctUntilChanged()
+
+    private val budgetsForSelectedMonth = selectedMonthYear.flatMapLatest { (month, year) ->
+        budgetRepository.observeByMonthAndYear(month, year)
+    }
+
+    private val transactionsForSelectedMonth = selectedMonthYear.flatMapLatest { (month, year) ->
+        val startDate = LocalDate.of(year, month, 1)
+        val startMillis = Formatters.localDateToMillis(startDate)
+        val endMillis = Formatters.localDateToMillis(startDate.plusMonths(1))
+        transactionRepository.observeBetweenDates(startMillis, endMillis)
     }
 
     val uiState: StateFlow<BudgetsUiState> = combine(
         draftState,
         budgetsForSelectedMonth,
-        transactionRepository.observeAll(),
+        transactionsForSelectedMonth,
         categoryRepository.observeByType(TransactionType.EXPENSE)
-    ) { draft, budgets, transactions, expenseCategories ->
-        val monthlyExpenses = transactions.filter { tx ->
-            if (tx.type != TransactionType.EXPENSE) return@filter false
-            val date = Formatters.millisToLocalDate(tx.dateMillis)
-            date.monthValue == draft.selectedMonth && date.year == draft.selectedYear
+    ) { draft, budgets, monthTransactions, expenseCategories ->
+        var totalMonthlyExpense = 0.0
+        val expenseByCategory = HashMap<Long, Double>()
+        for (tx in monthTransactions) {
+            if (tx.type == TransactionType.EXPENSE) {
+                totalMonthlyExpense += tx.amount
+                expenseByCategory[tx.category.id] = (expenseByCategory[tx.category.id] ?: 0.0) + tx.amount
+            }
         }
-
-        val totalMonthlyExpense = monthlyExpenses.sumOf { it.amount }
-        val expenseByCategory = monthlyExpenses
-            .groupBy { it.category.id }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
 
         val budgetUiModels = budgets.map { budget ->
             val spent = if (budget.category == null) {
@@ -213,7 +224,7 @@ class BudgetsViewModel(
                 isDialogOpen = true,
                 editingBudget = budget,
                 draftCategoryId = budget.category?.id,
-                draftLimitText = AddEditTransactionViewModel.formatEditableAmount(budget.limitAmount),
+                draftLimitText = AmountInputSanitizer.formatEditable(budget.limitAmount),
                 limitError = null
             )
         }
@@ -229,7 +240,7 @@ class BudgetsViewModel(
     }
 
     fun updateDraftLimit(limitText: String) {
-        val sanitized = AddEditTransactionViewModel.sanitizeAmountInput(limitText)
+        val sanitized = AmountInputSanitizer.sanitize(limitText)
         draftState.update {
             it.copy(
                 draftLimitText = sanitized,
@@ -247,7 +258,7 @@ class BudgetsViewModel(
             state.draftLimitText.isBlank() -> "Ingresa un monto límite"
             limit == null || !limit.isFinite() || limit <= 0.0 ->
                 "Ingresa un monto límite válido mayor a 0"
-            limit > AddEditTransactionViewModel.MAX_TRANSACTION_AMOUNT ->
+            limit > AmountInputSanitizer.MAX_AMOUNT ->
                 "El monto supera el límite permitido"
             else -> null
         }
@@ -263,21 +274,31 @@ class BudgetsViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            budgetRepository.saveBudget(
-                id = editing?.id ?: 0L,
-                categoryId = targetCategoryId,
-                limitAmount = limit,
-                month = state.selectedMonth,
-                year = state.selectedYear
-            )
-            draftState.update {
-                it.copy(
-                    isDialogOpen = false,
-                    editingBudget = null,
-                    limitError = null,
-                    isProcessing = false,
-                    statusMessage = if (wasUpdate) "Presupuesto actualizado" else "Presupuesto creado"
+            runCatching {
+                budgetRepository.saveBudget(
+                    id = editing?.id ?: 0L,
+                    categoryId = targetCategoryId,
+                    limitAmount = limit,
+                    month = state.selectedMonth,
+                    year = state.selectedYear
                 )
+            }.onSuccess {
+                draftState.update {
+                    it.copy(
+                        isDialogOpen = false,
+                        editingBudget = null,
+                        limitError = null,
+                        isProcessing = false,
+                        statusMessage = if (wasUpdate) "Presupuesto actualizado" else "Presupuesto creado"
+                    )
+                }
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = "No se pudo guardar el presupuesto"
+                    )
+                }
             }
         }
     }
@@ -303,13 +324,24 @@ class BudgetsViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            budgetRepository.deleteBudget(budget.id)
-            draftState.update {
-                it.copy(
-                    pendingDeleteBudget = null,
-                    isProcessing = false,
-                    statusMessage = "Presupuesto \"${budget.title}\" eliminado"
-                )
+            runCatching {
+                budgetRepository.deleteBudget(budget.id)
+            }.onSuccess {
+                draftState.update {
+                    it.copy(
+                        pendingDeleteBudget = null,
+                        isProcessing = false,
+                        statusMessage = "Presupuesto \"${budget.title}\" eliminado"
+                    )
+                }
+            }.onFailure {
+                draftState.update {
+                    it.copy(
+                        pendingDeleteBudget = null,
+                        isProcessing = false,
+                        statusMessage = "No se pudo eliminar el presupuesto"
+                    )
+                }
             }
         }
     }

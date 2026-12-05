@@ -1,12 +1,15 @@
 package com.moneytrack.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +25,9 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -29,18 +35,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.moneytrack.app.R
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.ui.model.BudgetAlertLevel
@@ -50,6 +61,134 @@ import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+
+@Composable
+fun MoneyTrackCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(1.dp, borderColor),
+        content = content
+    )
+}
+
+@Composable
+fun EmptyStateCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    MoneyTrackCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 20.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            if (actionLabel != null && onActionClick != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                FilledTonalButton(onClick = onActionClick) {
+                    Text(actionLabel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MoneyTrackDatePickerDialog(
+    initialLocalMillis: Long?,
+    confirmLabel: String,
+    dismissLabel: String,
+    onDismiss: () -> Unit,
+    onDateSelected: (Long?) -> Unit,
+    clearLabel: String? = null,
+    onClear: (() -> Unit)? = null
+) {
+    val initialUtcMillis = remember(initialLocalMillis) {
+        Formatters.localMillisToUtcDatePickerMillis(
+            initialLocalMillis ?: System.currentTimeMillis()
+        )
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialUtcMillis
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val localMillis = datePickerState.selectedDateMillis
+                        ?.let(Formatters::utcDatePickerMillisToLocalMillis)
+                    onDateSelected(localMillis)
+                    onDismiss()
+                }
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            Row {
+                if (clearLabel != null && onClear != null) {
+                    TextButton(
+                        onClick = {
+                            onClear()
+                            onDismiss()
+                        }
+                    ) {
+                        Text(clearLabel)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(dismissLabel)
+                }
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
+    }
+}
 
 @Composable
 fun SectionHeader(
@@ -117,9 +256,9 @@ fun MetricSummaryCard(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -183,9 +322,9 @@ fun TransactionItemCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Row(
             modifier = Modifier
@@ -228,7 +367,7 @@ fun TransactionItemCard(
                     if (transaction.note.isNotBlank()) {
                         Icon(
                             imageVector = Icons.Outlined.Description,
-                            contentDescription = "Tiene nota",
+                            contentDescription = stringResource(R.string.transactions_has_note),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
                         )
@@ -252,13 +391,13 @@ fun TransactionItemCard(
             if (onDeleteClick != null) {
                 IconButton(
                     onClick = onDeleteClick,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Eliminar transacción",
+                        contentDescription = stringResource(R.string.transactions_delete_title),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -280,12 +419,17 @@ fun BudgetProgressCard(
         label = "budgetProgress"
     )
 
-    val (indicatorColor, alertLabel) = when (budget.alertLevel) {
+    val (targetIndicatorColor, alertLabel) = when (budget.alertLevel) {
         BudgetAlertLevel.NORMAL -> MaterialTheme.colorScheme.primary to null
-        BudgetAlertLevel.WARNING_80 -> financeColors.warning to "Alerta: 80% del presupuesto alcanzado"
-        BudgetAlertLevel.ALERT_90 -> financeColors.alert to "Alerta crítica: 90% del presupuesto alcanzado"
-        BudgetAlertLevel.EXCEEDED_100 -> financeColors.expense to "Presupuesto excedido (100%+)"
+        BudgetAlertLevel.WARNING_80 -> financeColors.warning to stringResource(R.string.budgets_alert_80)
+        BudgetAlertLevel.ALERT_90 -> financeColors.alert to stringResource(R.string.budgets_alert_90)
+        BudgetAlertLevel.EXCEEDED_100 -> financeColors.expense to stringResource(R.string.budgets_alert_100)
     }
+    val indicatorColor by animateColorAsState(
+        targetValue = targetIndicatorColor,
+        animationSpec = tween(300),
+        label = "budgetIndicatorColor"
+    )
 
     Card(
         modifier = modifier
@@ -294,14 +438,14 @@ fun BudgetProgressCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
         border = BorderStroke(
             width = if (budget.alertLevel == BudgetAlertLevel.EXCEEDED_100) 1.5.dp else 1.dp,
             color = if (budget.alertLevel == BudgetAlertLevel.EXCEEDED_100) {
                 financeColors.expense.copy(alpha = 0.6f)
             } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             }
         )
     ) {
@@ -334,7 +478,10 @@ fun BudgetProgressCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Límite: ${Formatters.formatCurrency(budget.limitAmount, currency)}",
+                            text = stringResource(
+                                R.string.budgets_card_limit,
+                                Formatters.formatCurrency(budget.limitAmount, currency)
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -354,13 +501,13 @@ fun BudgetProgressCard(
                     if (onDeleteClick != null) {
                         IconButton(
                             onClick = onDeleteClick,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "Eliminar presupuesto",
+                                contentDescription = stringResource(R.string.budgets_delete_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -384,16 +531,25 @@ fun BudgetProgressCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Gastado: ${Formatters.formatCurrency(budget.spentAmount, currency)}",
+                    text = stringResource(
+                        R.string.budgets_card_spent,
+                        Formatters.formatCurrency(budget.spentAmount, currency)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val remaining = budget.remainingAmount
                 Text(
                     text = if (remaining >= 0) {
-                        "Disponible: ${Formatters.formatCurrency(remaining, currency)}"
+                        stringResource(
+                            R.string.budgets_card_available,
+                            Formatters.formatCurrency(remaining, currency)
+                        )
                     } else {
-                        "Exceso: ${Formatters.formatCurrency(-remaining, currency)}"
+                        stringResource(
+                            R.string.budgets_card_excess,
+                            Formatters.formatCurrency(-remaining, currency)
+                        )
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
