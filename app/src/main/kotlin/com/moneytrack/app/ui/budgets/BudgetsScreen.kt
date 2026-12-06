@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,10 +46,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,6 +64,7 @@ import com.moneytrack.app.ui.components.CategoryIconBadge
 import com.moneytrack.app.ui.components.EmptyStateCard
 import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
+import com.moneytrack.app.ui.components.localizedTitle
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.SampleFinanceData
@@ -147,7 +150,7 @@ internal fun BudgetsContent(
                 Text(
                     stringResource(
                         R.string.budgets_delete_message,
-                        budgetToDelete.title,
+                        budgetToDelete.localizedTitle(),
                         uiState.periodLabel
                     )
                 )
@@ -175,8 +178,8 @@ internal fun BudgetsContent(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onOpenCreate,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
@@ -192,7 +195,7 @@ internal fun BudgetsContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            item(key = "header", contentType = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -201,8 +204,8 @@ internal fun BudgetsContent(
                     Text(
                         text = stringResource(R.string.budgets_title),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
                     )
                     if (!uiState.isCurrentMonth) {
                         TextButton(onClick = onGoToCurrentMonth) {
@@ -212,8 +215,8 @@ internal fun BudgetsContent(
                 }
             }
 
-            item {
-                MoneyTrackCard(cornerRadius = 18.dp) {
+            item(key = "period_selector", contentType = "period_selector") {
+                MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -257,18 +260,18 @@ internal fun BudgetsContent(
             }
 
             if (uiState.hasAnyAlert) {
-                item {
+                item(key = "alerts_summary", contentType = "alerts") {
                     BudgetAlertsSummaryCard(uiState = uiState)
                 }
             }
 
-            item {
+            item(key = "general_section", contentType = "section") {
                 SectionHeader(title = stringResource(R.string.budgets_general_section))
             }
 
             if (uiState.generalBudget != null) {
                 val general = uiState.generalBudget!!
-                item {
+                item(key = "general_budget_${general.id}", contentType = "budget") {
                     BudgetProgressCard(
                         budget = general,
                         currency = currency,
@@ -277,8 +280,8 @@ internal fun BudgetsContent(
                     )
                 }
             } else {
-                item {
-                    MoneyTrackCard(cornerRadius = 18.dp) {
+                item(key = "no_general_budget", contentType = "empty") {
+                    MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -311,12 +314,12 @@ internal fun BudgetsContent(
                 }
             }
 
-            item {
+            item(key = "category_section", contentType = "section") {
                 SectionHeader(title = stringResource(R.string.budgets_by_category_section))
             }
 
             if (uiState.categoryBudgets.isEmpty()) {
-                item {
+                item(key = "empty_category_budgets", contentType = "empty") {
                     EmptyStateCard(
                         icon = Icons.Outlined.AccountBalanceWallet,
                         title = stringResource(R.string.budgets_no_category_title),
@@ -326,7 +329,11 @@ internal fun BudgetsContent(
                     )
                 }
             } else {
-                items(uiState.categoryBudgets, key = { it.id }) { budget ->
+                items(
+                    items = uiState.categoryBudgets,
+                    key = { "cat_budget_${it.id}" },
+                    contentType = { "budget" }
+                ) { budget ->
                     BudgetProgressCard(
                         budget = budget,
                         currency = currency,
@@ -336,7 +343,7 @@ internal fun BudgetsContent(
                 }
             }
 
-            item {
+            item(key = "bottom_spacer", contentType = "spacer") {
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
@@ -348,22 +355,27 @@ private fun BudgetAlertsSummaryCard(
     uiState: BudgetsUiState
 ) {
     val financeColors = MoneyTrackTheme.financeColors
-    val highlightColor = when {
+    val borderAccent = when {
+        uiState.exceededCount > 0 -> financeColors.expense
+        uiState.alert90Count > 0 -> financeColors.alert
+        else -> financeColors.warning
+    }
+    val headerContentColor = when {
         uiState.exceededCount > 0 -> financeColors.expense
         uiState.alert90Count > 0 -> financeColors.alert
         else -> financeColors.warning
     }
 
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = highlightColor.copy(alpha = 0.1f)),
-        border = BorderStroke(1.dp, highlightColor.copy(alpha = 0.4f))
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, borderAccent.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -371,15 +383,14 @@ private fun BudgetAlertsSummaryCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.WarningAmber,
-                    contentDescription = stringResource(R.string.budgets_alerts_title),
-                    tint = highlightColor,
+                    contentDescription = null,
+                    tint = headerContentColor,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
                     text = stringResource(R.string.budgets_alerts_title),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = highlightColor
+                    color = headerContentColor
                 )
             }
             FlowRow(
@@ -389,19 +400,22 @@ private fun BudgetAlertsSummaryCard(
                 if (uiState.exceededCount > 0) {
                     AlertCountBadge(
                         text = stringResource(R.string.budgets_alert_exceeded_badge, uiState.exceededCount),
-                        color = financeColors.expense
+                        containerColor = financeColors.expenseContainer,
+                        contentColor = financeColors.onExpenseContainer
                     )
                 }
                 if (uiState.alert90Count > 0) {
                     AlertCountBadge(
                         text = stringResource(R.string.budgets_alert_90_badge, uiState.alert90Count),
-                        color = financeColors.alert
+                        containerColor = financeColors.alertContainer,
+                        contentColor = financeColors.onAlertContainer
                     )
                 }
                 if (uiState.warning80Count > 0) {
                     AlertCountBadge(
                         text = stringResource(R.string.budgets_alert_80_badge, uiState.warning80Count),
-                        color = financeColors.warning
+                        containerColor = financeColors.warningContainer,
+                        contentColor = financeColors.onWarningContainer
                     )
                 }
             }
@@ -412,18 +426,19 @@ private fun BudgetAlertsSummaryCard(
 @Composable
 private fun AlertCountBadge(
     text: String,
-    color: androidx.compose.ui.graphics.Color
+    containerColor: Color,
+    contentColor: Color
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = color.copy(alpha = 0.16f)
+        shape = MaterialTheme.shapes.small,
+        color = containerColor
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = color,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }
 }
@@ -460,12 +475,11 @@ private fun BudgetEditorDialog(
             ) {
                 Text(
                     text = stringResource(R.string.budgets_type_label, uiState.periodLabel),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.labelLarge
                 )
                 if (editing != null) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -482,7 +496,7 @@ private fun BudgetEditorDialog(
                                 )
                             }
                             Text(
-                                text = editing.title,
+                                text = editing.localizedTitle(),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -526,7 +540,7 @@ private fun BudgetEditorDialog(
                     isError = uiState.limitError != null,
                     supportingText = uiState.limitError?.let { error -> { Text(error) } },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = MaterialTheme.shapes.medium
                 )
             }
         },
@@ -559,31 +573,33 @@ private fun BudgetEditorDialog(
     )
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun BudgetsScreenPreview() {
     MoneyTrackTheme {
-        BudgetsContent(
-            uiState = BudgetsUiState(
-                budgets = SampleFinanceData.sampleBudgets,
-                expenseCategories = SampleFinanceData.expenseCategories,
-                totalMonthlyExpense = 2_718_000.0
-            ),
-            currency = CurrencyCode.COP,
-            snackbarHostState = remember { SnackbarHostState() },
-            onPreviousMonth = {},
-            onNextMonth = {},
-            onGoToCurrentMonth = {},
-            onOpenCreate = {},
-            onOpenCreateGeneral = {},
-            onOpenEdit = {},
-            onRequestDelete = {},
-            onConfirmDelete = {},
-            onDismissDeleteDialog = {},
-            onDismissDialog = {},
-            onDraftCategorySelect = {},
-            onDraftLimitChange = {},
-            onSaveBudget = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            BudgetsContent(
+                uiState = BudgetsUiState(
+                    budgets = SampleFinanceData.sampleBudgets,
+                    expenseCategories = SampleFinanceData.expenseCategories,
+                    totalMonthlyExpense = 2_718_000.0
+                ),
+                currency = CurrencyCode.COP,
+                snackbarHostState = remember { SnackbarHostState() },
+                onPreviousMonth = {},
+                onNextMonth = {},
+                onGoToCurrentMonth = {},
+                onOpenCreate = {},
+                onOpenCreateGeneral = {},
+                onOpenEdit = {},
+                onRequestDelete = {},
+                onConfirmDelete = {},
+                onDismissDeleteDialog = {},
+                onDismissDialog = {},
+                onDraftCategorySelect = {},
+                onDraftLimitChange = {},
+                onSaveBudget = {}
+            )
+        }
     }
 }

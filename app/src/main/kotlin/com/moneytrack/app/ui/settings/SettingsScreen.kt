@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AttachMoney
@@ -35,6 +38,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,8 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneytrack.app.R
@@ -58,6 +65,8 @@ import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.SectionHeader
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+
+private val SETTINGS_ICON_TEXT_GAP = 14.dp
 
 @Composable
 fun SettingsScreen(
@@ -113,20 +122,29 @@ internal fun SettingsContent(
             onDismissRequest = onDismissCurrencyDialog,
             title = { Text(stringResource(R.string.settings_currency_dialog_title), fontWeight = FontWeight.SemiBold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     CurrencyCode.entries.forEach { currency ->
+                        val selected = uiState.currency == currency
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelectCurrency(currency) }
-                                .padding(vertical = 8.dp),
+                                .heightIn(min = 52.dp)
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelectCurrency(currency) }
+                                )
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
-                                selected = uiState.currency == currency,
-                                onClick = { onSelectCurrency(currency) }
+                                selected = selected,
+                                onClick = null
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = currency.displayName,
@@ -213,21 +231,21 @@ internal fun SettingsContent(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "header", contentType = "header") {
                 Text(
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
 
-            item {
+            item(key = "preferences_section", contentType = "section") {
                 SectionHeader(title = stringResource(R.string.settings_section_preferences))
             }
 
-            item {
-                MoneyTrackCard(cornerRadius = 20.dp) {
+            item(key = "preferences_card", contentType = "card") {
+                MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                     Column {
                         SettingsActionRow(
                             icon = Icons.Outlined.AttachMoney,
@@ -246,12 +264,13 @@ internal fun SettingsContent(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(SETTINGS_ICON_TEXT_GAP)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Palette,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                                 Column {
                                     Text(
@@ -303,12 +322,13 @@ internal fun SettingsContent(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(SETTINGS_ICON_TEXT_GAP)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Language,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                                 Column {
                                     Text(
@@ -353,12 +373,12 @@ internal fun SettingsContent(
                 }
             }
 
-            item {
+            item(key = "data_section", contentType = "section") {
                 SectionHeader(title = stringResource(R.string.settings_section_data))
             }
 
-            item {
-                MoneyTrackCard(cornerRadius = 20.dp) {
+            item(key = "data_card", contentType = "card") {
+                MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                     Column {
                         SettingsActionRow(
                             icon = Icons.Outlined.Category,
@@ -378,12 +398,12 @@ internal fun SettingsContent(
                 }
             }
 
-            item {
+            item(key = "about_section", contentType = "section") {
                 SectionHeader(title = stringResource(R.string.settings_section_about))
             }
 
-            item {
-                MoneyTrackCard(cornerRadius = 20.dp) {
+            item(key = "about_card", contentType = "card") {
+                MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                     Column {
                         SettingsInfoRow(
                             icon = Icons.Outlined.Info,
@@ -400,7 +420,7 @@ internal fun SettingsContent(
                 }
             }
 
-            item {
+            item(key = "bottom_spacer", contentType = "spacer") {
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
@@ -418,17 +438,18 @@ private fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = title,
+            contentDescription = null,
             tint = tint,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(SETTINGS_ICON_TEXT_GAP))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -468,11 +489,11 @@ private fun SettingsInfoRow(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = title,
+            contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(SETTINGS_ICON_TEXT_GAP))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -488,21 +509,23 @@ private fun SettingsInfoRow(
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun SettingsScreenPreview() {
     MoneyTrackTheme {
-        SettingsContent(
-            uiState = SettingsUiState(),
-            snackbarHostState = remember { SnackbarHostState() },
-            onOpenCurrencyDialog = {},
-            onDismissCurrencyDialog = {},
-            onSelectCurrency = {},
-            onSelectThemeMode = {},
-            onManageCategoriesClick = {},
-            onOpenClearDataDialog = {},
-            onDismissClearDataDialog = {},
-            onConfirmClearData = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            SettingsContent(
+                uiState = SettingsUiState(),
+                snackbarHostState = remember { SnackbarHostState() },
+                onOpenCurrencyDialog = {},
+                onDismissCurrencyDialog = {},
+                onSelectCurrency = {},
+                onSelectThemeMode = {},
+                onManageCategoriesClick = {},
+                onOpenClearDataDialog = {},
+                onDismissClearDataDialog = {},
+                onConfirmClearData = {}
+            )
+        }
     }
 }

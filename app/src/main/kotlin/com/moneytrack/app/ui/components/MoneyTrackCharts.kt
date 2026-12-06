@@ -20,7 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +44,7 @@ import com.moneytrack.app.ui.model.CategoryExpenseSlice
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.MonthlyComparisonPoint
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+import com.moneytrack.app.ui.theme.resolveCategoryColor
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
@@ -64,15 +70,34 @@ fun ExpenseDonutChart(
     currency: CurrencyCode,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MoneyTrackTheme.isDark
     val totalAmount = remember(slices) { slices.sumOf { it.amount } }
+    val sliceColors = remember(slices, isDark) {
+        slices.map { resolveCategoryColor(it.category.colorHex, isDark) }
+    }
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val sweepAnimation = remember { Animatable(0f) }
+    var hasAnimated by remember { mutableStateOf(false) }
 
-    LaunchedEffect(slices) {
-        sweepAnimation.snapTo(0f)
-        sweepAnimation.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+    LaunchedEffect(slices.isNotEmpty()) {
+        if (slices.isNotEmpty() && !hasAnimated) {
+            sweepAnimation.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+            )
+            hasAnimated = true
+        } else if (slices.isNotEmpty()) {
+            sweepAnimation.snapTo(1f)
+        }
+    }
+
+    val chartDescription = if (slices.isEmpty() || totalAmount <= 0.0) {
+        stringResource(R.string.chart_empty_expenses)
+    } else {
+        stringResource(
+            R.string.chart_donut_content_description,
+            Formatters.formatCurrency(totalAmount, currency),
+            slices.size
         )
     }
 
@@ -83,7 +108,10 @@ fun ExpenseDonutChart(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp),
+                .height(190.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = chartDescription
+                },
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.size(168.dp)) {
@@ -105,14 +133,14 @@ fun ExpenseDonutChart(
                     var startAngle = -90f
                     val gapDegrees = if (slices.size > 1) 2.5f else 0f
                     val animFactor = sweepAnimation.value
-                    slices.forEach { slice ->
+                    slices.forEachIndexed { index, slice ->
                         val ratio = (slice.amount / totalAmount).toFloat()
                         val rawSweep = ratio * 360f * animFactor
                         val effectiveGap = if (rawSweep > gapDegrees * 2f) gapDegrees else 0f
                         val sweep = (rawSweep - effectiveGap).coerceAtLeast(0f)
                         if (sweep > 0.2f) {
                             drawArc(
-                                color = Color(slice.category.colorHex),
+                                color = sliceColors[index],
                                 startAngle = startAngle,
                                 sweepAngle = sweep,
                                 useCenter = false,
@@ -150,7 +178,7 @@ fun ExpenseDonutChart(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                slices.forEach { slice ->
+                slices.forEachIndexed { index, slice ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +195,7 @@ fun ExpenseDonutChart(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(Color(slice.category.colorHex))
+                                    .background(sliceColors[index])
                             )
                             Text(
                                 text = slice.category.name,
@@ -184,13 +212,17 @@ fun ExpenseDonutChart(
                             Text(
                                 text = String.format(Locale.US, "%.1f%%", slice.percentage),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = Formatters.formatCurrency(slice.amount, currency),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -216,6 +248,7 @@ fun IncomeVsExpenseBarChart(
     }
 
     val financeColors = MoneyTrackTheme.financeColors
+    val chartDescription = stringResource(R.string.chart_bar_content_description, points.size)
     val chartModel = remember(points) {
         CartesianChartModel(
             ColumnCartesianLayerModel.build {
@@ -268,6 +301,7 @@ fun IncomeVsExpenseBarChart(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(210.dp)
+                    .semantics { contentDescription = chartDescription }
             )
         }
 
@@ -299,6 +333,7 @@ fun ExpenseEvolutionLineChart(
     }
 
     val financeColors = MoneyTrackTheme.financeColors
+    val chartDescription = stringResource(R.string.chart_line_content_description, points.size)
     val chartModel = remember(points) {
         CartesianChartModel(
             LineCartesianLayerModel.build {
@@ -344,6 +379,7 @@ fun ExpenseEvolutionLineChart(
                 .fillMaxWidth()
                 .height(200.dp)
                 .padding(top = 4.dp)
+                .semantics { contentDescription = chartDescription }
         )
     }
 }

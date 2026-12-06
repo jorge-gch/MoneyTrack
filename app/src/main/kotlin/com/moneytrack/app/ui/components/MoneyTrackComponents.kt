@@ -43,9 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,18 +65,24 @@ import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+import com.moneytrack.app.ui.theme.resolveCategoryColor
+
+@Composable
+fun BudgetUiModel.localizedTitle(): String {
+    return category?.name ?: stringResource(R.string.budgets_general_title)
+}
 
 @Composable
 fun MoneyTrackCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    shape: Shape = MaterialTheme.shapes.large,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(1.dp, borderColor),
         content = content
@@ -90,7 +100,7 @@ fun EmptyStateCard(
 ) {
     MoneyTrackCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp
+        shape = MaterialTheme.shapes.large
     ) {
         Column(
             modifier = Modifier
@@ -103,7 +113,7 @@ fun EmptyStateCard(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -206,7 +216,10 @@ fun SectionHeader(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
         )
         if (actionLabel != null && onActionClick != null) {
             TextButton(onClick = onActionClick) {
@@ -226,17 +239,20 @@ fun CategoryIconBadge(
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp
 ) {
-    val categoryColor = Color(category.colorHex)
+    val isDark = MoneyTrackTheme.isDark
+    val categoryColor = remember(category.colorHex, isDark) {
+        resolveCategoryColor(category.colorHex, isDark)
+    }
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(14.dp))
-            .background(categoryColor.copy(alpha = 0.14f)),
+            .clip(MaterialTheme.shapes.small)
+            .background(categoryColor.copy(alpha = if (isDark) 0.2f else 0.14f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = CategoryIconMapper.iconForKey(category.iconKey),
-            contentDescription = category.name,
+            contentDescription = null,
             tint = categoryColor,
             modifier = Modifier.size(iconSize)
         )
@@ -253,8 +269,8 @@ fun MetricSummaryCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -277,7 +293,7 @@ fun MetricSummaryCard(
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = title,
+                        contentDescription = null,
                         tint = accentColor,
                         modifier = Modifier.size(18.dp)
                     )
@@ -296,6 +312,7 @@ fun MetricSummaryCard(
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -314,13 +331,14 @@ fun TransactionItemCard(
     val isIncome = transaction.type == TransactionType.INCOME
     val amountColor = if (isIncome) financeColors.income else financeColors.expense
     val signedAmount = if (isIncome) transaction.amount else -transaction.amount
+    val cardShape = MaterialTheme.shapes.medium
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(cardShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -331,7 +349,7 @@ fun TransactionItemCard(
                 .fillMaxWidth()
                 .padding(
                     start = 14.dp,
-                    end = if (onDeleteClick != null) 6.dp else 14.dp,
+                    end = if (onDeleteClick != null) 4.dp else 14.dp,
                     top = 12.dp,
                     bottom = 12.dp
                 ),
@@ -362,7 +380,8 @@ fun TransactionItemCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (transaction.note.isNotBlank()) {
                         Icon(
@@ -385,7 +404,10 @@ fun TransactionItemCard(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = amountColor
+                color = amountColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
 
             if (onDeleteClick != null) {
@@ -419,24 +441,53 @@ fun BudgetProgressCard(
         label = "budgetProgress"
     )
 
-    val (targetIndicatorColor, alertLabel) = when (budget.alertLevel) {
-        BudgetAlertLevel.NORMAL -> MaterialTheme.colorScheme.primary to null
-        BudgetAlertLevel.WARNING_80 -> financeColors.warning to stringResource(R.string.budgets_alert_80)
-        BudgetAlertLevel.ALERT_90 -> financeColors.alert to stringResource(R.string.budgets_alert_90)
-        BudgetAlertLevel.EXCEEDED_100 -> financeColors.expense to stringResource(R.string.budgets_alert_100)
+    val targetIndicatorColor: Color
+    val badgeContainerColor: Color
+    val badgeContentColor: Color
+    val alertLabel: String?
+    when (budget.alertLevel) {
+        BudgetAlertLevel.NORMAL -> {
+            targetIndicatorColor = MaterialTheme.colorScheme.primary
+            badgeContainerColor = Color.Transparent
+            badgeContentColor = MaterialTheme.colorScheme.onSurface
+            alertLabel = null
+        }
+        BudgetAlertLevel.WARNING_80 -> {
+            targetIndicatorColor = financeColors.warning
+            badgeContainerColor = financeColors.warningContainer
+            badgeContentColor = financeColors.onWarningContainer
+            alertLabel = stringResource(R.string.budgets_alert_80)
+        }
+        BudgetAlertLevel.ALERT_90 -> {
+            targetIndicatorColor = financeColors.alert
+            badgeContainerColor = financeColors.alertContainer
+            badgeContentColor = financeColors.onAlertContainer
+            alertLabel = stringResource(R.string.budgets_alert_90)
+        }
+        BudgetAlertLevel.EXCEEDED_100 -> {
+            targetIndicatorColor = financeColors.expense
+            badgeContainerColor = financeColors.expenseContainer
+            badgeContentColor = financeColors.onExpenseContainer
+            alertLabel = stringResource(R.string.budgets_alert_100)
+        }
     }
     val indicatorColor by animateColorAsState(
         targetValue = targetIndicatorColor,
         animationSpec = tween(300),
         label = "budgetIndicatorColor"
     )
+    val progressDescription = stringResource(
+        R.string.budgets_progress_description,
+        budget.percentageInt
+    )
+    val cardShape = MaterialTheme.shapes.large
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(cardShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -459,7 +510,9 @@ fun BudgetProgressCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -472,10 +525,12 @@ fun BudgetProgressCard(
                     }
                     Column {
                         Text(
-                            text = budget.title,
+                            text = budget.localizedTitle(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = stringResource(
@@ -483,7 +538,9 @@ fun BudgetProgressCard(
                                 Formatters.formatCurrency(budget.limitAmount, currency)
                             ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -496,7 +553,9 @@ fun BudgetProgressCard(
                         text = "${budget.percentageInt}%",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = indicatorColor
+                        color = indicatorColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     if (onDeleteClick != null) {
                         IconButton(
@@ -519,7 +578,8 @@ fun BudgetProgressCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(10.dp)
-                    .clip(RoundedCornerShape(999.dp)),
+                    .clip(RoundedCornerShape(999.dp))
+                    .semantics { contentDescription = progressDescription },
                 color = indicatorColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = StrokeCap.Round
@@ -527,7 +587,7 @@ fun BudgetProgressCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -536,7 +596,10 @@ fun BudgetProgressCard(
                         Formatters.formatCurrency(budget.spentAmount, currency)
                     ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 val remaining = budget.remainingAmount
                 Text(
@@ -553,14 +616,18 @@ fun BudgetProgressCard(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = if (remaining >= 0) financeColors.income else financeColors.expense
+                    color = if (remaining >= 0) financeColors.income else financeColors.expense,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
             if (alertLabel != null) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = indicatorColor.copy(alpha = 0.14f)
+                    shape = MaterialTheme.shapes.small,
+                    color = badgeContainerColor
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -569,15 +636,15 @@ fun BudgetProgressCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WarningAmber,
-                            contentDescription = alertLabel,
-                            tint = indicatorColor,
+                            contentDescription = null,
+                            tint = badgeContentColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = alertLabel,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = indicatorColor
+                            color = badgeContentColor
                         )
                     }
                 }

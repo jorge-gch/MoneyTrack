@@ -95,6 +95,7 @@
 
     <!-- Presupuestos -->
     <string name="budgets_title">Presupuestos</string>
+    <string name="budgets_general_title">Presupuesto general mensual</string>
     <string name="budgets_new">Nuevo presupuesto</string>
     <string name="budgets_edit">Editar presupuesto</string>
     <string name="budgets_current_month">Mes actual</string>
@@ -122,6 +123,7 @@
     <string name="budgets_card_spent">Gastado: %1$s</string>
     <string name="budgets_card_available">Disponible: %1$s</string>
     <string name="budgets_card_excess">Exceso: %1$s</string>
+    <string name="budgets_progress_description">Progreso del presupuesto: %1$d por ciento</string>
     <string name="budgets_alert_80">Alerta: 80% del presupuesto alcanzado</string>
     <string name="budgets_alert_90">Alerta crítica: 90% del presupuesto alcanzado</string>
     <string name="budgets_alert_100">Presupuesto excedido (100%+)</string>
@@ -149,6 +151,9 @@
     <string name="chart_empty_expenses">Sin gastos registrados en este período.</string>
     <string name="chart_empty_bar">Registra ingresos o gastos para ver la comparativa mensual.</string>
     <string name="chart_empty_line">Aún no hay gastos registrados para mostrar la evolución.</string>
+    <string name="chart_donut_content_description">Gráfico circular de gastos por un total de %1$s distribuidos en %2$d categorías</string>
+    <string name="chart_bar_content_description">Gráfico de barras comparando ingresos y gastos en %1$d períodos</string>
+    <string name="chart_line_content_description">Gráfico de evolución de gastos en %1$d períodos</string>
 
     <!-- Categorías -->
     <string name="categories_title">Categorías</string>
@@ -164,6 +169,7 @@
     <string name="categories_name_label">Nombre</string>
     <string name="categories_color_label">Color</string>
     <string name="categories_icon_label">Icono</string>
+    <string name="categories_color_option">Color %1$s</string>
     <string name="categories_lock_default">Las categorías predeterminadas conservan su tipo.</string>
     <string name="categories_lock_in_use">No puedes cambiar el tipo porque tiene %1$d movimientos asociados.</string>
     <string name="categories_delete_simple_message">¿Deseas eliminar la categoría personalizada \"%1$s\"? No tiene transacciones asociadas.</string>
@@ -172,6 +178,41 @@
     <string name="categories_in_use_message_many">\"%1$s\" tiene %2$d transacciones asociadas. Para eliminarla, elige a qué categoría del mismo tipo deseas reasignarlas primero:</string>
     <string name="categories_no_reassign_targets">No hay otra categoría disponible del mismo tipo para reasignar estas transacciones.</string>
     <string name="categories_reassign_and_delete">Reasignar y eliminar</string>
+
+    <!-- Etiquetas de iconos y colores -->
+    <string name="icon_restaurant">Alimentación</string>
+    <string name="icon_coffee">Café</string>
+    <string name="icon_transport">Transporte</string>
+    <string name="icon_home">Vivienda</string>
+    <string name="icon_entertainment">Entretenimiento</string>
+    <string name="icon_health">Salud</string>
+    <string name="icon_education">Educación</string>
+    <string name="icon_shopping">Compras</string>
+    <string name="icon_utilities">Servicios</string>
+    <string name="icon_internet">Internet</string>
+    <string name="icon_salary">Salario</string>
+    <string name="icon_freelance">Freelance</string>
+    <string name="icon_investments">Inversiones</string>
+    <string name="icon_business">Negocios</string>
+    <string name="icon_savings">Ahorros</string>
+    <string name="icon_money">Dinero</string>
+    <string name="icon_gifts">Regalos</string>
+    <string name="icon_fitness">Deporte</string>
+    <string name="icon_travel">Viajes</string>
+    <string name="icon_pets">Mascotas</string>
+    <string name="icon_other">Otros</string>
+    <string name="color_teal">Verde azulado</string>
+    <string name="color_green">Verde</string>
+    <string name="color_emerald">Esmeralda</string>
+    <string name="color_sky">Celeste</string>
+    <string name="color_blue">Azul</string>
+    <string name="color_indigo">Índigo</string>
+    <string name="color_purple">Morado</string>
+    <string name="color_pink">Rosa</string>
+    <string name="color_red">Rojo</string>
+    <string name="color_orange">Naranja</string>
+    <string name="color_amber">Ámbar</string>
+    <string name="color_slate">Gris pizarra</string>
 
     <!-- Configuración -->
     <string name="settings_title">Configuración</string>

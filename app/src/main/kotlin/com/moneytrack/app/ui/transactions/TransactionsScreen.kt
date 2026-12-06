@@ -2,7 +2,6 @@ package com.moneytrack.app.ui.transactions
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
@@ -43,6 +41,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -53,15 +52,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,7 +74,7 @@ import com.moneytrack.app.ui.components.MoneyTrackCard
 import com.moneytrack.app.ui.components.MoneyTrackDatePickerDialog
 import com.moneytrack.app.ui.components.TransactionItemCard
 import com.moneytrack.app.ui.model.Formatters
-import com.moneytrack.app.ui.model.TransactionUiModel
+import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
 
 @Composable
@@ -127,11 +128,16 @@ internal fun TransactionsContent(
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMonthMenu by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var pendingDeleteTransaction by remember { mutableStateOf<TransactionUiModel?>(null) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteTransactionId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    val selectedCategory = uiState.filterableCategories.firstOrNull {
-        it.id == uiState.selectedCategoryId
+    val selectedCategory = remember(uiState.filterableCategories, uiState.selectedCategoryId) {
+        uiState.filterableCategories.firstOrNull { it.id == uiState.selectedCategoryId }
+    }
+    val pendingDeleteTransaction = remember(uiState.filteredTransactions, pendingDeleteTransactionId) {
+        pendingDeleteTransactionId?.let { id ->
+            uiState.filteredTransactions.firstOrNull { it.id == id }
+        }
     }
 
     val undoLabel = stringResource(R.string.action_undo)
@@ -162,7 +168,7 @@ internal fun TransactionsContent(
 
     pendingDeleteTransaction?.let { txToDelete ->
         AlertDialog(
-            onDismissRequest = { pendingDeleteTransaction = null },
+            onDismissRequest = { pendingDeleteTransactionId = null },
             title = { Text(stringResource(R.string.transactions_delete_title)) },
             text = {
                 Text(
@@ -177,14 +183,14 @@ internal fun TransactionsContent(
                 TextButton(
                     onClick = {
                         onDeleteTransaction(txToDelete.id)
-                        pendingDeleteTransaction = null
+                        pendingDeleteTransactionId = null
                     }
                 ) {
                     Text(stringResource(R.string.action_delete), color = financeColors.expense)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteTransaction = null }) {
+                TextButton(onClick = { pendingDeleteTransactionId = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -198,8 +204,8 @@ internal fun TransactionsContent(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddTransactionClick,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
@@ -214,19 +220,21 @@ internal fun TransactionsContent(
                 .padding(innerPadding)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.transactions_title),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
                     )
                     if (uiState.hasActiveFilters) {
                         TextButton(onClick = onClearFilters) {
@@ -238,7 +246,9 @@ internal fun TransactionsContent(
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                     placeholder = { Text(stringResource(R.string.transactions_search_placeholder)) },
                     leadingIcon = {
                         Icon(
@@ -257,18 +267,21 @@ internal fun TransactionsContent(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = MaterialTheme.shapes.medium
                 )
 
-                // Filtros por tipo, categoría, fecha, mes/año y ordenamiento
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                // Filtros en LazyRow edge-to-edge sin recorte lateral
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TransactionTypeFilter.entries.forEach { filter ->
+                    items(
+                        items = TransactionTypeFilter.entries,
+                        key = { "type_${it.name}" },
+                        contentType = { "filter_chip" }
+                    ) { filter ->
                         val filterLabel = when (filter) {
                             TransactionTypeFilter.ALL -> stringResource(R.string.type_all)
                             TransactionTypeFilter.INCOME -> stringResource(R.string.type_incomes)
@@ -281,248 +294,203 @@ internal fun TransactionsContent(
                         )
                     }
 
-                    Box {
-                        val activeSortLabel = when (uiState.sortOption) {
-                            TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
-                            TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
-                            TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
-                            TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
-                        }
-                        FilterChip(
-                            selected = uiState.sortOption != TransactionSortOption.DATE_DESC,
-                            onClick = { showSortMenu = true },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.SwapVert,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(activeSortLabel) }
-                        )
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
-                        ) {
-                            TransactionSortOption.entries.forEach { option ->
-                                val optionLabel = when (option) {
-                                    TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
-                                    TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
-                                    TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
-                                    TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(optionLabel) },
-                                    onClick = {
-                                        onSortSelect(option)
-                                        showSortMenu = false
+                    item(key = "sort_chip", contentType = "filter_chip") {
+                        Box {
+                            val activeSortLabel = when (uiState.sortOption) {
+                                TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
+                                TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
+                                TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
+                                TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
+                            }
+                            FilterChip(
+                                selected = uiState.sortOption != TransactionSortOption.DATE_DESC,
+                                onClick = { showSortMenu = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SwapVert,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(activeSortLabel) }
+                            )
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                TransactionSortOption.entries.forEach { option ->
+                                    val optionLabel = when (option) {
+                                        TransactionSortOption.DATE_DESC -> stringResource(R.string.sort_date_desc)
+                                        TransactionSortOption.DATE_ASC -> stringResource(R.string.sort_date_asc)
+                                        TransactionSortOption.AMOUNT_DESC -> stringResource(R.string.sort_amount_desc)
+                                        TransactionSortOption.AMOUNT_ASC -> stringResource(R.string.sort_amount_asc)
                                     }
-                                )
+                                    DropdownMenuItem(
+                                        text = { Text(optionLabel) },
+                                        onClick = {
+                                            onSortSelect(option)
+                                            showSortMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Box {
-                        FilterChip(
-                            selected = selectedCategory != null,
-                            onClick = { showCategoryMenu = true },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Category,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(selectedCategory?.name ?: stringResource(R.string.transactions_filter_category)) }
-                        )
-                        DropdownMenu(
-                            expanded = showCategoryMenu,
-                            onDismissRequest = { showCategoryMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.transactions_filter_all_categories)) },
-                                onClick = {
-                                    onCategorySelect(null)
-                                    showCategoryMenu = false
-                                }
+                    item(key = "category_chip", contentType = "filter_chip") {
+                        Box {
+                            FilterChip(
+                                selected = selectedCategory != null,
+                                onClick = { showCategoryMenu = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Category,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(selectedCategory?.name ?: stringResource(R.string.transactions_filter_category)) }
                             )
-                            uiState.filterableCategories.forEach { category ->
+                            DropdownMenu(
+                                expanded = showCategoryMenu,
+                                onDismissRequest = { showCategoryMenu = false }
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text(category.name) },
+                                    text = { Text(stringResource(R.string.transactions_filter_all_categories)) },
                                     onClick = {
-                                        onCategorySelect(category.id)
+                                        onCategorySelect(null)
                                         showCategoryMenu = false
                                     }
                                 )
+                                uiState.filterableCategories.forEach { category ->
+                                    DropdownMenuItem(
+                                        text = { Text(category.name) },
+                                        onClick = {
+                                            onCategorySelect(category.id)
+                                            showCategoryMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Box {
-                        val monthLabel = if (uiState.selectedMonth != null && uiState.selectedYear != null) {
-                            Formatters.formatMonthYear(uiState.selectedMonth, uiState.selectedYear)
-                        } else {
-                            stringResource(R.string.transactions_filter_month_year)
+                    item(key = "month_chip", contentType = "filter_chip") {
+                        Box {
+                            val monthLabel = if (uiState.selectedMonth != null && uiState.selectedYear != null) {
+                                Formatters.formatMonthYear(uiState.selectedMonth, uiState.selectedYear)
+                            } else {
+                                stringResource(R.string.transactions_filter_month_year)
+                            }
+                            FilterChip(
+                                selected = uiState.selectedMonth != null,
+                                onClick = { showMonthMenu = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CalendarMonth,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(monthLabel) }
+                            )
+                            DropdownMenu(
+                                expanded = showMonthMenu,
+                                onDismissRequest = { showMonthMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.transactions_filter_all_months)) },
+                                    onClick = {
+                                        onMonthYearSelect(null, null)
+                                        showMonthMenu = false
+                                    }
+                                )
+                                uiState.availableMonthYears.forEach { (month, year) ->
+                                    DropdownMenuItem(
+                                        text = { Text(Formatters.formatMonthYear(month, year)) },
+                                        onClick = {
+                                            onMonthYearSelect(month, year)
+                                            showMonthMenu = false
+                                        }
+                                    )
+                                }
+                            }
                         }
+                    }
+
+                    item(key = "date_chip", contentType = "filter_chip") {
                         FilterChip(
-                            selected = uiState.selectedMonth != null,
-                            onClick = { showMonthMenu = true },
+                            selected = uiState.selectedDateMillis != null,
+                            onClick = { showDatePicker = true },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.CalendarMonth,
+                                    imageVector = Icons.Outlined.DateRange,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(monthLabel) }
-                        )
-                        DropdownMenu(
-                            expanded = showMonthMenu,
-                            onDismissRequest = { showMonthMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.transactions_filter_all_months)) },
-                                onClick = {
-                                    onMonthYearSelect(null, null)
-                                    showMonthMenu = false
-                                }
-                            )
-                            uiState.availableMonthYears.forEach { (month, year) ->
-                                DropdownMenuItem(
-                                    text = { Text(Formatters.formatMonthYear(month, year)) },
-                                    onClick = {
-                                        onMonthYearSelect(month, year)
-                                        showMonthMenu = false
-                                    }
+                            label = {
+                                Text(
+                                    uiState.selectedDateMillis?.let(Formatters::formatShortDate)
+                                        ?: stringResource(R.string.transactions_filter_date)
                                 )
                             }
-                        }
-                    }
-
-                    FilterChip(
-                        selected = uiState.selectedDateMillis != null,
-                        onClick = { showDatePicker = true },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.DateRange,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                uiState.selectedDateMillis?.let(Formatters::formatShortDate)
-                                    ?: stringResource(R.string.transactions_filter_date)
-                            )
-                        }
-                    )
-                }
-
-                // Resumen de resultados filtrados
-                MoneyTrackCard(cornerRadius = 16.dp) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.transactions_count_short, uiState.filteredTransactions.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val balanceColor = if (uiState.filteredBalance >= 0) {
-                                financeColors.income
-                            } else {
-                                financeColors.expense
-                            }
-                            Text(
-                                text = stringResource(
-                                    R.string.transactions_balance_label,
-                                    Formatters.formatCurrency(
-                                        amount = uiState.filteredBalance,
-                                        currency = currency,
-                                        showPositiveSign = true
-                                    )
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = balanceColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.transactions_income_label,
-                                    Formatters.formatCurrency(uiState.filteredIncome, currency)
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = financeColors.income,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.transactions_expense_label,
-                                    Formatters.formatCurrency(uiState.filteredExpense, currency)
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = financeColors.expense,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        )
                     }
                 }
             }
 
-            if (!uiState.isLoading && uiState.filteredTransactions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyStateCard(
-                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                        title = stringResource(R.string.transactions_empty_title),
-                        subtitle = if (uiState.hasActiveFilters) {
-                            stringResource(R.string.transactions_empty_filtered_subtitle)
-                        } else {
-                            stringResource(R.string.transactions_empty_subtitle)
-                        },
-                        actionLabel = if (uiState.hasActiveFilters) {
-                            stringResource(R.string.action_clear_filters)
-                        } else {
-                            stringResource(R.string.transactions_add)
-                        },
-                        onActionClick = if (uiState.hasActiveFilters) onClearFilters else onAddTransactionClick
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "summary", contentType = "summary") {
+                    FilteredTransactionsSummaryCard(
+                        count = uiState.filteredTransactions.size,
+                        balance = uiState.filteredBalance,
+                        income = uiState.filteredIncome,
+                        expense = uiState.filteredExpense,
+                        currency = currency
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(uiState.filteredTransactions, key = { it.id }) { transaction ->
+
+                if (!uiState.isLoading && uiState.filteredTransactions.isEmpty()) {
+                    item(key = "empty_state", contentType = "empty") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyStateCard(
+                                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                title = stringResource(R.string.transactions_empty_title),
+                                subtitle = if (uiState.hasActiveFilters) {
+                                    stringResource(R.string.transactions_empty_filtered_subtitle)
+                                } else {
+                                    stringResource(R.string.transactions_empty_subtitle)
+                                },
+                                actionLabel = if (uiState.hasActiveFilters) {
+                                    stringResource(R.string.action_clear_filters)
+                                } else {
+                                    stringResource(R.string.transactions_add)
+                                },
+                                onActionClick = if (uiState.hasActiveFilters) onClearFilters else onAddTransactionClick
+                            )
+                        }
+                    }
+                } else {
+                    items(
+                        items = uiState.filteredTransactions,
+                        key = { "tx_${it.id}" },
+                        contentType = { "transaction" }
+                    ) { transaction ->
                         val dismissState = rememberSwipeToDismissBoxState()
                         LaunchedEffect(dismissState.currentValue) {
                             if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
                                 onDeleteTransaction(transaction.id)
+                                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                             }
                         }
                         SwipeToDismissBox(
@@ -533,26 +501,26 @@ internal fun TransactionsContent(
                                     targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
                                         financeColors.expense
                                     } else {
-                                        financeColors.expense.copy(alpha = 0.16f)
+                                        financeColors.expenseContainer
                                     },
                                     label = "swipeDeleteBg"
                                 )
                                 val iconTint = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
-                                    Color.White
+                                    financeColors.onExpense
                                 } else {
-                                    financeColors.expense
+                                    financeColors.onExpenseContainer
                                 }
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .clip(MaterialTheme.shapes.medium)
                                         .background(bgColor)
                                         .padding(horizontal = 20.dp),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Eliminar transacción",
+                                        contentDescription = stringResource(R.string.transactions_delete_title),
                                         tint = iconTint
                                     )
                                 }
@@ -562,11 +530,12 @@ internal fun TransactionsContent(
                                 transaction = transaction,
                                 currency = currency,
                                 onClick = { onTransactionClick(transaction.id) },
-                                onDeleteClick = { pendingDeleteTransaction = transaction }
+                                onDeleteClick = { pendingDeleteTransactionId = transaction.id }
                             )
                         }
                     }
-                    item {
+
+                    item(key = "bottom_spacer", contentType = "spacer") {
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -575,28 +544,108 @@ internal fun TransactionsContent(
     }
 }
 
-@Preview(showBackground = true)
+@Composable
+private fun FilteredTransactionsSummaryCard(
+    count: Int,
+    balance: Double,
+    income: Double,
+    expense: Double,
+    currency: CurrencyCode
+) {
+    val financeColors = MoneyTrackTheme.financeColors
+
+    MoneyTrackCard(shape = MaterialTheme.shapes.medium) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.transactions_count_short, count),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val balanceColor = if (balance >= 0) financeColors.income else financeColors.expense
+                Text(
+                    text = stringResource(
+                        R.string.transactions_balance_label,
+                        Formatters.formatCurrency(
+                            amount = balance,
+                            currency = currency,
+                            showPositiveSign = true
+                        )
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = balanceColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.transactions_income_label,
+                        Formatters.formatCurrency(income, currency)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = financeColors.income,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = stringResource(
+                        R.string.transactions_expense_label,
+                        Formatters.formatCurrency(expense, currency)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = financeColors.expense,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
 @Composable
 private fun TransactionsScreenPreview() {
     MoneyTrackTheme {
-        TransactionsContent(
-            uiState = TransactionsUiState(
-                filteredIncome = 5_330_000.0,
-                filteredExpense = 2_718_000.0,
-                filteredBalance = 2_612_000.0
-            ),
-            currency = CurrencyCode.COP,
-            onSearchQueryChange = {},
-            onTypeFilterSelect = {},
-            onCategorySelect = {},
-            onDateSelect = {},
-            onMonthYearSelect = { _, _ -> },
-            onSortSelect = {},
-            onClearFilters = {},
-            onAddTransactionClick = {},
-            onTransactionClick = {},
-            onDeleteTransaction = {},
-            onConsumeStatusMessage = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            TransactionsContent(
+                uiState = TransactionsUiState(
+                    filteredTransactions = SampleFinanceData.sampleTransactions.take(5),
+                    filteredIncome = 5_330_000.0,
+                    filteredExpense = 2_718_000.0,
+                    filteredBalance = 2_612_000.0
+                ),
+                currency = CurrencyCode.COP,
+                onSearchQueryChange = {},
+                onTypeFilterSelect = {},
+                onCategorySelect = {},
+                onDateSelect = {},
+                onMonthYearSelect = { _, _ -> },
+                onSortSelect = {},
+                onClearFilters = {},
+                onAddTransactionClick = {},
+                onTransactionClick = {},
+                onDeleteTransaction = {},
+                onConsumeStatusMessage = {}
+            )
+        }
     }
 }

@@ -3,7 +3,6 @@ package com.moneytrack.app.ui.categories
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,18 +20,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -58,10 +57,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,6 +78,7 @@ import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+import com.moneytrack.app.ui.theme.resolveCategoryColor
 
 @Composable
 fun CategoriesScreen(
@@ -164,7 +169,13 @@ internal fun CategoriesContent(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
-                title = { Text(stringResource(R.string.categories_title), fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.categories_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
@@ -178,8 +189,8 @@ internal fun CategoriesContent(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onOpenCreate,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
@@ -218,18 +229,22 @@ internal fun CategoriesContent(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(uiState.visibleCategories, key = { it.id }) { category ->
+                items(
+                    items = uiState.visibleCategories,
+                    key = { "cat_${it.id}" },
+                    contentType = { "category" }
+                ) { category ->
                     val associatedCount = uiState.transactionCountsByCategoryId[category.id] ?: 0
                     val movementsLabel = when (associatedCount) {
                         0 -> stringResource(R.string.categories_no_movements)
                         1 -> stringResource(R.string.categories_one_movement)
                         else -> stringResource(R.string.categories_many_movements, associatedCount)
                     }
-                    MoneyTrackCard(cornerRadius = 18.dp) {
+                    MoneyTrackCard(shape = MaterialTheme.shapes.medium) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CategoryIconBadge(category = category)
@@ -252,7 +267,7 @@ internal fun CategoriesContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = MaterialTheme.shapes.extraSmall,
                                         color = MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Text(
@@ -269,7 +284,9 @@ internal fun CategoriesContent(
                                     Text(
                                         text = movementsLabel,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -309,6 +326,7 @@ private fun CategoryEditorDialog(
     onColorSelect: (Long) -> Unit,
     onConfirm: () -> Unit
 ) {
+    val isDark = MoneyTrackTheme.isDark
     val previewCategory = CategoryUiModel(
         id = uiState.editingCategory?.id ?: 0L,
         name = uiState.draftName.trim().ifEmpty { stringResource(R.string.categories_preview_placeholder) },
@@ -336,7 +354,7 @@ private fun CategoryEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -380,7 +398,7 @@ private fun CategoryEditorDialog(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = MaterialTheme.shapes.medium
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -416,63 +434,104 @@ private fun CategoryEditorDialog(
 
                 Text(
                     text = stringResource(R.string.categories_color_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.labelLarge
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    CategoryIconMapper.availableColorHexes.forEach { hex ->
-                        val selected = uiState.draftColorHex == hex
+                    CategoryIconMapper.availableColorOptions.forEach { colorOption ->
+                        val selected = uiState.draftColorHex == colorOption.hex
+                        val swatchColor = remember(colorOption.hex, isDark) {
+                            resolveCategoryColor(colorOption.hex, isDark)
+                        }
+                        val colorName = stringResource(colorOption.labelRes)
+                        val colorDescription = stringResource(R.string.categories_color_option, colorName)
+                        val checkTint = if (swatchColor.luminance() > 0.45f) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimary
+                        }
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color(hex))
-                                .border(
-                                    width = if (selected) 3.dp else 0.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                    shape = CircleShape
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onColorSelect(colorOption.hex) }
                                 )
-                                .clickable { onColorSelect(hex) }
-                        )
+                                .semantics { contentDescription = colorDescription },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 0.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = checkTint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 Text(
                     text = stringResource(R.string.categories_icon_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.labelLarge
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val activeColor = Color(uiState.draftColorHex)
+                    val activeColor = remember(uiState.draftColorHex, isDark) {
+                        resolveCategoryColor(uiState.draftColorHex, isDark)
+                    }
+                    val tileShape = MaterialTheme.shapes.small
                     CategoryIconMapper.availableIcons.forEach { option ->
                         val selected = uiState.draftIconKey == option.key
+                        val iconDescription = stringResource(option.labelRes)
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(48.dp)
+                                .clip(tileShape)
                                 .background(
-                                    if (selected) activeColor.copy(alpha = 0.2f)
+                                    if (selected) activeColor.copy(alpha = if (isDark) 0.24f else 0.18f)
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 .border(
                                     width = if (selected) 1.5.dp else 0.dp,
                                     color = if (selected) activeColor else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = tileShape
                                 )
-                                .clickable { onIconSelect(option.key) },
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onIconSelect(option.key) }
+                                )
+                                .semantics { contentDescription = iconDescription },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = option.icon,
-                                contentDescription = option.label,
+                                contentDescription = null,
                                 tint = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -575,17 +634,24 @@ private fun DeleteCategoryDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 240.dp)
+                                    .selectableGroup()
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 prompt.targetCategories.forEach { target ->
                                     val selected = target.id == prompt.selectedTargetCategoryId
+                                    val itemShape = MaterialTheme.shapes.small
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { onSelectTarget(target.id) },
-                                        shape = RoundedCornerShape(12.dp),
+                                            .heightIn(min = 52.dp)
+                                            .clip(itemShape)
+                                            .selectable(
+                                                selected = selected,
+                                                role = Role.RadioButton,
+                                                onClick = { onSelectTarget(target.id) }
+                                            ),
+                                        shape = itemShape,
                                         color = if (selected) {
                                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                                         } else {
@@ -603,13 +669,14 @@ private fun DeleteCategoryDialog(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             RadioButton(
                                                 selected = selected,
-                                                onClick = { onSelectTarget(target.id) }
+                                                onClick = null
                                             )
+                                            Spacer(modifier = Modifier.width(10.dp))
                                             CategoryIconBadge(
                                                 category = target,
                                                 size = 32.dp,
@@ -648,27 +715,29 @@ private fun DeleteCategoryDialog(
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun CategoriesScreenPreview() {
     MoneyTrackTheme {
-        CategoriesContent(
-            uiState = CategoriesUiState(categories = SampleFinanceData.allCategories),
-            snackbarHostState = remember { SnackbarHostState() },
-            onNavigateBack = {},
-            onTabSelect = {},
-            onOpenCreate = {},
-            onOpenEdit = {},
-            onRequestDelete = {},
-            onSelectReassignTarget = {},
-            onConfirmDelete = {},
-            onDismissDeletePrompt = {},
-            onDismissDialog = {},
-            onDraftNameChange = {},
-            onDraftTypeChange = {},
-            onDraftIconSelect = {},
-            onDraftColorSelect = {},
-            onSaveDraft = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            CategoriesContent(
+                uiState = CategoriesUiState(categories = SampleFinanceData.allCategories),
+                snackbarHostState = remember { SnackbarHostState() },
+                onNavigateBack = {},
+                onTabSelect = {},
+                onOpenCreate = {},
+                onOpenEdit = {},
+                onRequestDelete = {},
+                onSelectReassignTarget = {},
+                onConfirmDelete = {},
+                onDismissDeletePrompt = {},
+                onDismissDialog = {},
+                onDraftNameChange = {},
+                onDraftTypeChange = {},
+                onDraftIconSelect = {},
+                onDraftColorSelect = {},
+                onSaveDraft = {}
+            )
+        }
     }
 }

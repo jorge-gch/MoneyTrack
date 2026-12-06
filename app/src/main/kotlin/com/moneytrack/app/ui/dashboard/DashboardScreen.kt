@@ -1,6 +1,7 @@
 package com.moneytrack.app.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -40,12 +40,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,7 +79,7 @@ fun DashboardScreen(
     onViewBudgetsClick: () -> Unit,
     onViewStatisticsClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: DashboardViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory)
+    viewModel: DashboardViewModel = viewModel(factory = MoneyTrackViewModelFactory.Factory),
 ) {
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshCurrentDate()
@@ -106,24 +111,25 @@ internal fun DashboardContent(
     modifier: Modifier = Modifier
 ) {
     val financeColors = MoneyTrackTheme.financeColors
+    val isDark = MoneyTrackTheme.isDark
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
+        item(key = "header", contentType = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "MoneyTrack",
+                        text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = uiState.currentMonthLabel,
@@ -132,20 +138,36 @@ internal fun DashboardContent(
                     )
                 }
                 Surface(
+                    modifier = Modifier.size(44.dp),
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AccountBalanceWallet,
-                        contentDescription = "MoneyTrack",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(10.dp)
+                    color = if (isDark) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLowest
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                     )
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(CircleShape)
+                        )
+                    }
                 }
             }
         }
 
-        item {
+        item(key = "hero", contentType = "hero") {
             TotalBalanceHeroCard(
                 totalBalance = uiState.totalBalance,
                 monthlyBalance = uiState.monthlyBalance,
@@ -153,7 +175,7 @@ internal fun DashboardContent(
             )
         }
 
-        item {
+        item(key = "metrics", contentType = "metrics") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -177,14 +199,14 @@ internal fun DashboardContent(
             }
         }
 
-        item {
+        item(key = "quick_actions", contentType = "actions") {
             QuickTransactionActions(
                 onIncomeClick = { onAddTransactionClick(TransactionType.INCOME) },
                 onExpenseClick = { onAddTransactionClick(TransactionType.EXPENSE) }
             )
         }
 
-        item {
+        item(key = "expense_section", contentType = "section") {
             SectionHeader(
                 title = stringResource(R.string.dashboard_expense_summary),
                 actionLabel = stringResource(R.string.nav_statistics),
@@ -192,8 +214,8 @@ internal fun DashboardContent(
             )
         }
 
-        item {
-            MoneyTrackCard(cornerRadius = 22.dp) {
+        item(key = "expense_chart", contentType = "chart") {
+            MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                 Box(modifier = Modifier.padding(16.dp)) {
                     ExpenseDonutChart(
                         slices = uiState.expenseSummarySlices,
@@ -203,7 +225,7 @@ internal fun DashboardContent(
             }
         }
 
-        item {
+        item(key = "budgets_section", contentType = "section") {
             SectionHeader(
                 title = stringResource(R.string.dashboard_budgets_summary),
                 actionLabel = if (uiState.highlightedBudgets.isNotEmpty()) {
@@ -216,23 +238,23 @@ internal fun DashboardContent(
         }
 
         if (uiState.activeBudgetAlertsCount > 0) {
-            item {
+            item(key = "budget_alerts", contentType = "alert") {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = financeColors.warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, financeColors.warning.copy(alpha = 0.35f))
+                    shape = MaterialTheme.shapes.medium,
+                    color = financeColors.warningContainer,
+                    border = BorderStroke(1.dp, financeColors.warning.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WarningAmber,
-                            contentDescription = stringResource(R.string.budgets_alerts_title),
-                            tint = financeColors.warning,
+                            contentDescription = null,
+                            tint = financeColors.onWarningContainer,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -242,8 +264,7 @@ internal fun DashboardContent(
                                 stringResource(R.string.dashboard_alert_multiple, uiState.activeBudgetAlertsCount)
                             },
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = financeColors.onWarningContainer
                         )
                     }
                 }
@@ -251,8 +272,8 @@ internal fun DashboardContent(
         }
 
         if (!uiState.isLoading && uiState.highlightedBudgets.isEmpty()) {
-            item {
-                MoneyTrackCard(cornerRadius = 18.dp) {
+            item(key = "empty_budgets", contentType = "empty") {
+                MoneyTrackCard(shape = MaterialTheme.shapes.large) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,7 +318,7 @@ internal fun DashboardContent(
             }
         }
 
-        item {
+        item(key = "recent_section", contentType = "section") {
             SectionHeader(
                 title = stringResource(R.string.dashboard_recent_transactions),
                 actionLabel = stringResource(R.string.action_view_all),
@@ -306,7 +327,7 @@ internal fun DashboardContent(
         }
 
         if (!uiState.isLoading && uiState.recentTransactions.isEmpty()) {
-            item {
+            item(key = "empty_transactions", contentType = "empty") {
                 EmptyStateCard(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     title = stringResource(R.string.dashboard_no_transactions_title),
@@ -329,7 +350,7 @@ internal fun DashboardContent(
             }
         }
 
-        item {
+        item(key = "bottom_spacer", contentType = "spacer") {
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
@@ -359,7 +380,7 @@ private fun TotalBalanceHeroCard(
     }
 
     Card(
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp),
         border = if (isDark) {
@@ -382,12 +403,11 @@ private fun TotalBalanceHeroCard(
                 Text(
                     text = stringResource(R.string.dashboard_total_balance),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor.copy(alpha = 0.86f)
+                    color = contentColor.copy(alpha = 0.88f)
                 )
                 Text(
                     text = Formatters.formatCurrency(totalBalance, currency),
                     style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -445,10 +465,10 @@ private fun QuickTransactionActions(
             modifier = Modifier
                 .weight(1f)
                 .height(50.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(
                 containerColor = financeColors.incomeContainer,
-                contentColor = financeColors.income
+                contentColor = financeColors.onIncomeContainer
             )
         ) {
             Icon(
@@ -459,7 +479,7 @@ private fun QuickTransactionActions(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.type_income),
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.labelLarge
             )
         }
 
@@ -468,10 +488,10 @@ private fun QuickTransactionActions(
             modifier = Modifier
                 .weight(1f)
                 .height(50.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(
                 containerColor = financeColors.expenseContainer,
-                contentColor = financeColors.expense
+                contentColor = financeColors.onExpenseContainer
             )
         ) {
             Icon(
@@ -482,48 +502,34 @@ private fun QuickTransactionActions(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.type_expense),
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.labelLarge
             )
         }
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
-private fun DashboardScreenLightPreview() {
-    MoneyTrackTheme(darkTheme = false) {
-        DashboardContent(
-            uiState = previewDashboardState(),
-            currency = CurrencyCode.COP,
-            onAddTransactionClick = {},
-            onTransactionClick = {},
-            onViewAllTransactionsClick = {},
-            onViewBudgetsClick = {},
-            onViewStatisticsClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DashboardScreenDarkPreview() {
-    MoneyTrackTheme(darkTheme = true) {
-        DashboardContent(
-            uiState = previewDashboardState(),
-            currency = CurrencyCode.COP,
-            onAddTransactionClick = {},
-            onTransactionClick = {},
-            onViewAllTransactionsClick = {},
-            onViewBudgetsClick = {},
-            onViewStatisticsClick = {}
-        )
+private fun DashboardScreenPreview() {
+    MoneyTrackTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            DashboardContent(
+                uiState = previewDashboardState(),
+                currency = CurrencyCode.COP,
+                onAddTransactionClick = {},
+                onTransactionClick = {},
+                onViewAllTransactionsClick = {},
+                onViewBudgetsClick = {},
+                onViewStatisticsClick = {}
+            )
+        }
     }
 }
 
 private fun previewDashboardState(): DashboardUiState {
     val transactions = SampleFinanceData.sampleTransactions
-    val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-    val expense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+    val income = transactions.asSequence().filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+    val expense = transactions.asSequence().filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
     return DashboardUiState(
         currentMonthLabel = "Diciembre 2026",
         totalBalance = 8_450_000.0 + (income - expense),

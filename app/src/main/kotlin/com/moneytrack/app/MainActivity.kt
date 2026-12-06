@@ -59,10 +59,10 @@ class MainActivity : ComponentActivity() {
                     setLocale(resolvedLocale)
                 }
             }
-            val localizedContext = remember(baseContext, localizedConfig) {
+            val localizedContext = remember(baseContext, localizedConfig, resolvedLocale) {
+                Formatters.setDisplayLocale(resolvedLocale)
                 baseContext.createConfigurationContext(localizedConfig)
             }
-            Formatters.setDisplayLocale(resolvedLocale)
 
             DisposableEffect(useDarkTheme) {
                 enableEdgeToEdge(
@@ -71,8 +71,8 @@ class MainActivity : ComponentActivity() {
                         darkScrim = Color.TRANSPARENT
                     ) { useDarkTheme },
                     navigationBarStyle = SystemBarStyle.auto(
-                        lightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF),
-                        darkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+                        lightScrim = Color.argb(0xe6, 0xF6, 0xF8, 0xFA),
+                        darkScrim = Color.argb(0xcc, 0x0B, 0x11, 0x20)
                     ) { useDarkTheme }
                 )
                 onDispose {}

@@ -1,6 +1,8 @@
 package com.moneytrack.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 // Light Color Scheme - Paleta financiera moderna y minimalista
 val PrimaryLight = Color(0xFF0F766E)
@@ -72,18 +74,51 @@ val SurfaceContainerDark = Color(0xFF172135)
 val SurfaceContainerHighDark = Color(0xFF1F2B42)
 val SurfaceContainerHighestDark = Color(0xFF27354F)
 
-// Colores semánticos financieros (Ingresos, Gastos y Alertas de Presupuesto)
+// Colores semánticos financieros con contraste WCAG AA (>= 4.5:1) en claro y oscuro
 val IncomeGreenLight = Color(0xFF15803D)
-val IncomeGreenDark = Color(0xFF4ADE80)
+val OnIncomeGreenLight = Color(0xFFFFFFFF)
 val IncomeContainerLight = Color(0xFFDCFCE7)
+val OnIncomeContainerLight = Color(0xFF14532D)
+
+val IncomeGreenDark = Color(0xFF4ADE80)
+val OnIncomeGreenDark = Color(0xFF052E16)
 val IncomeContainerDark = Color(0xFF14532D)
+val OnIncomeContainerDark = Color(0xFFBBF7D0)
 
 val ExpenseRedLight = Color(0xFFDC2626)
-val ExpenseRedDark = Color(0xFFF87171)
+val OnExpenseRedLight = Color(0xFFFFFFFF)
 val ExpenseContainerLight = Color(0xFFFEE2E2)
-val ExpenseContainerDark = Color(0xFF7F1D1D)
+val OnExpenseContainerLight = Color(0xFF991B1B)
 
-val WarningAmberLight = Color(0xFFD97706)
+val ExpenseRedDark = Color(0xFFF87171)
+val OnExpenseRedDark = Color(0xFF450A0A)
+val ExpenseContainerDark = Color(0xFF7F1D1D)
+val OnExpenseContainerDark = Color(0xFFFECACA)
+
+val WarningAmberLight = Color(0xFFB45309)
+val WarningContainerLight = Color(0xFFFEF3C7)
+val OnWarningContainerLight = Color(0xFF78350F)
+
 val WarningAmberDark = Color(0xFFFBBF24)
-val AlertOrangeLight = Color(0xFFEA580C)
+val WarningContainerDark = Color(0xFF451A03)
+val OnWarningContainerDark = Color(0xFFFDE68A)
+
+val AlertOrangeLight = Color(0xFFC2410C)
+val AlertContainerLight = Color(0xFFFFEDD5)
+val OnAlertContainerLight = Color(0xFF7C2D12)
+
 val AlertOrangeDark = Color(0xFFFB923C)
+val AlertContainerDark = Color(0xFF431407)
+val OnAlertContainerDark = Color(0xFFFED7AA)
+
+/**
+ * Adapta colores de categoría oscuros para mantener legibilidad sobre superficies oscuras.
+ */
+fun resolveCategoryColor(colorHex: Long, isDark: Boolean): Color {
+    val base = Color(colorHex)
+    return if (isDark && base.luminance() < 0.28f) {
+        lerp(base, Color.White, 0.38f)
+    } else {
+        base
+    }
+}

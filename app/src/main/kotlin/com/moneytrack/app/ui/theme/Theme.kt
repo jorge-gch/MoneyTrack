@@ -2,7 +2,9 @@ package com.moneytrack.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -13,33 +15,66 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 @Immutable
 data class FinanceColors(
     val income: Color,
+    val onIncome: Color,
     val incomeContainer: Color,
+    val onIncomeContainer: Color,
     val expense: Color,
+    val onExpense: Color,
     val expenseContainer: Color,
+    val onExpenseContainer: Color,
     val warning: Color,
-    val alert: Color
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val alert: Color,
+    val alertContainer: Color,
+    val onAlertContainer: Color
 )
 
 private val LightFinanceColors = FinanceColors(
     income = IncomeGreenLight,
+    onIncome = OnIncomeGreenLight,
     incomeContainer = IncomeContainerLight,
+    onIncomeContainer = OnIncomeContainerLight,
     expense = ExpenseRedLight,
+    onExpense = OnExpenseRedLight,
     expenseContainer = ExpenseContainerLight,
+    onExpenseContainer = OnExpenseContainerLight,
     warning = WarningAmberLight,
-    alert = AlertOrangeLight
+    warningContainer = WarningContainerLight,
+    onWarningContainer = OnWarningContainerLight,
+    alert = AlertOrangeLight,
+    alertContainer = AlertContainerLight,
+    onAlertContainer = OnAlertContainerLight
 )
 
 private val DarkFinanceColors = FinanceColors(
     income = IncomeGreenDark,
+    onIncome = OnIncomeGreenDark,
     incomeContainer = IncomeContainerDark,
+    onIncomeContainer = OnIncomeContainerDark,
     expense = ExpenseRedDark,
+    onExpense = OnExpenseRedDark,
     expenseContainer = ExpenseContainerDark,
+    onExpenseContainer = OnExpenseContainerDark,
     warning = WarningAmberDark,
-    alert = AlertOrangeDark
+    warningContainer = WarningContainerDark,
+    onWarningContainer = OnWarningContainerDark,
+    alert = AlertOrangeDark,
+    alertContainer = AlertContainerDark,
+    onAlertContainer = OnAlertContainerDark
+)
+
+val MoneyTrackShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
@@ -143,6 +178,7 @@ fun MoneyTrackTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = MoneyTrackTypography,
+            shapes = MoneyTrackShapes,
             content = content
         )
     }

@@ -16,23 +16,40 @@ object Formatters {
         .setRegion("CO")
         .build()
 
+    private data class CachedDateFormatters(
+        val locale: Locale,
+        val shortDate: DateTimeFormatter,
+        val fullDate: DateTimeFormatter,
+        val monthYear: DateTimeFormatter
+    )
+
     @Volatile
     private var activeLocale: Locale = spanishLocale
 
+    @Volatile
+    private var cachedDateFormatters: CachedDateFormatters = createDateFormatters(spanishLocale)
+
+    private fun createDateFormatters(locale: Locale): CachedDateFormatters =
+        CachedDateFormatters(
+            locale = locale,
+            shortDate = DateTimeFormatter.ofPattern("dd MMM", locale),
+            fullDate = DateTimeFormatter.ofPattern("dd MMM yyyy", locale),
+            monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+        )
+
     fun setDisplayLocale(locale: Locale) {
+        if (activeLocale == locale) return
         activeLocale = locale
+        cachedDateFormatters = createDateFormatters(locale)
     }
 
     fun currentDisplayLocale(): Locale = activeLocale
 
-    private fun shortDateFormatter(): DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd MMM", activeLocale)
+    private fun shortDateFormatter(): DateTimeFormatter = cachedDateFormatters.shortDate
 
-    private fun fullDateFormatter(): DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd MMM yyyy", activeLocale)
+    private fun fullDateFormatter(): DateTimeFormatter = cachedDateFormatters.fullDate
 
-    private fun monthYearFormatter(): DateTimeFormatter =
-        DateTimeFormatter.ofPattern("MMMM yyyy", activeLocale)
+    private fun monthYearFormatter(): DateTimeFormatter = cachedDateFormatters.monthYear
 
     private val copFormatter: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
         NumberFormat.getNumberInstance(spanishLocale).apply {

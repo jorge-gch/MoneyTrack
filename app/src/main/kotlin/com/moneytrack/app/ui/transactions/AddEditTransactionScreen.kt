@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,15 +51,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,7 +73,9 @@ import com.moneytrack.app.ui.MoneyTrackViewModelFactory
 import com.moneytrack.app.ui.components.MoneyTrackDatePickerDialog
 import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.Formatters
+import com.moneytrack.app.ui.model.SampleFinanceData
 import com.moneytrack.app.ui.theme.MoneyTrackTheme
+import com.moneytrack.app.ui.theme.resolveCategoryColor
 
 @Composable
 fun AddEditTransactionScreen(
@@ -137,8 +144,9 @@ internal fun AddEditTransactionContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val financeColors = MoneyTrackTheme.financeColors
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    val isDark = MoneyTrackTheme.isDark
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showDatePicker) {
         MoneyTrackDatePickerDialog(
@@ -187,7 +195,8 @@ internal fun AddEditTransactionContent(
                         } else {
                             stringResource(R.string.tx_new_title)
                         },
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() }
                     )
                 },
                 navigationIcon = {
@@ -263,10 +272,10 @@ internal fun AddEditTransactionContent(
                         .padding(innerPadding)
                         .imePadding()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Selector de tipo (Gasto / Ingreso)
+                    // Selector de tipo (Gasto / Ingreso) con contraste WCAG AA
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         val options = listOf(
                             TransactionType.EXPENSE to stringResource(R.string.type_expense),
@@ -280,9 +289,9 @@ internal fun AddEditTransactionContent(
                                 financeColors.expenseContainer
                             }
                             val activeContent = if (type == TransactionType.INCOME) {
-                                financeColors.income
+                                financeColors.onIncomeContainer
                             } else {
-                                financeColors.expense
+                                financeColors.onExpenseContainer
                             }
                             SegmentedButton(
                                 selected = selected,
@@ -293,7 +302,7 @@ internal fun AddEditTransactionContent(
                                     activeContentColor = activeContent
                                 )
                             ) {
-                                Text(label, fontWeight = FontWeight.SemiBold)
+                                Text(label, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -316,7 +325,7 @@ internal fun AddEditTransactionContent(
                         isError = uiState.amountError != null,
                         supportingText = uiState.amountError?.let { error -> { Text(error) } },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MaterialTheme.shapes.medium
                     )
 
                     // Descripción
@@ -329,10 +338,10 @@ internal fun AddEditTransactionContent(
                         isError = uiState.descriptionError != null,
                         supportingText = uiState.descriptionError?.let { error -> { Text(error) } },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MaterialTheme.shapes.medium
                     )
 
-                    // Selector de categoría
+                    // Selector de categoría (>= 48dp touch target + selectable semantics)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -342,7 +351,8 @@ internal fun AddEditTransactionContent(
                             Text(
                                 text = stringResource(R.string.tx_category_label),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
                             )
                             TextButton(onClick = onManageCategoriesClick) {
                                 Text(stringResource(R.string.action_manage))
@@ -351,7 +361,7 @@ internal fun AddEditTransactionContent(
 
                         if (uiState.availableCategories.isEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = MaterialTheme.shapes.small,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -364,20 +374,30 @@ internal fun AddEditTransactionContent(
                             }
                         } else {
                             FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 uiState.availableCategories.forEach { category ->
                                     val isSelected = category.id == uiState.selectedCategoryId
-                                    val catColor = Color(category.colorHex)
+                                    val catColor = remember(category.colorHex, isDark) {
+                                        resolveCategoryColor(category.colorHex, isDark)
+                                    }
+                                    val chipShape = MaterialTheme.shapes.small
                                     Surface(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .clickable { onCategorySelect(category.id) },
-                                        shape = RoundedCornerShape(14.dp),
+                                            .heightIn(min = 48.dp)
+                                            .clip(chipShape)
+                                            .selectable(
+                                                selected = isSelected,
+                                                role = Role.RadioButton,
+                                                onClick = { onCategorySelect(category.id) }
+                                            ),
+                                        shape = chipShape,
                                         color = if (isSelected) {
-                                            catColor.copy(alpha = 0.18f)
+                                            catColor.copy(alpha = if (isDark) 0.24f else 0.16f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerLow
                                         },
@@ -387,13 +407,13 @@ internal fun AddEditTransactionContent(
                                         )
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Icon(
                                                 imageVector = CategoryIconMapper.iconForKey(category.iconKey),
-                                                contentDescription = category.name,
+                                                contentDescription = null,
                                                 tint = catColor,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -420,12 +440,18 @@ internal fun AddEditTransactionContent(
                     }
 
                     // Fecha
+                    val dateSelectLabel = stringResource(R.string.tx_select_date)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { showDatePicker = true },
-                        shape = RoundedCornerShape(16.dp),
+                            .heightIn(min = 56.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = dateSelectLabel,
+                                onClick = { showDatePicker = true }
+                            ),
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                     ) {
@@ -450,7 +476,7 @@ internal fun AddEditTransactionContent(
                             }
                             Icon(
                                 imageVector = Icons.Outlined.CalendarToday,
-                                contentDescription = stringResource(R.string.tx_select_date),
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -468,7 +494,7 @@ internal fun AddEditTransactionContent(
                         },
                         minLines = 3,
                         maxLines = 4,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MaterialTheme.shapes.medium
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -479,7 +505,7 @@ internal fun AddEditTransactionContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Check,
@@ -497,29 +523,38 @@ internal fun AddEditTransactionContent(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         }
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun AddTransactionPreview() {
     MoneyTrackTheme {
-        AddEditTransactionContent(
-            uiState = AddEditTransactionUiState(),
-            currency = CurrencyCode.COP,
-            onNavigateBack = {},
-            onTypeSelect = {},
-            onAmountChange = {},
-            onDescriptionChange = {},
-            onCategorySelect = {},
-            onDateChange = {},
-            onNoteChange = {},
-            onSaveClick = {},
-            onDeleteConfirm = {},
-            onManageCategoriesClick = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            AddEditTransactionContent(
+                uiState = AddEditTransactionUiState(
+                    amountText = "45000",
+                    description = "Almuerzo ejecutivo",
+                    selectedCategoryId = SampleFinanceData.expenseCategories.first().id,
+                    availableCategories = SampleFinanceData.expenseCategories.take(6)
+                ),
+                currency = CurrencyCode.COP,
+                onNavigateBack = {},
+                onTypeSelect = {},
+                onAmountChange = {},
+                onDescriptionChange = {},
+                onCategorySelect = {},
+                onDateChange = {},
+                onNoteChange = {},
+                onSaveClick = {},
+                onDeleteConfirm = {},
+                onManageCategoriesClick = {}
+            )
+        }
     }
 }

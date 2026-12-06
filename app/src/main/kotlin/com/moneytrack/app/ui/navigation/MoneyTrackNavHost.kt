@@ -96,7 +96,7 @@ fun MoneyTrackNavHost(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = label
+                                        contentDescription = null
                                     )
                                 },
                                 label = {
@@ -134,7 +134,7 @@ fun MoneyTrackNavHost(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = label
+                                        contentDescription = null
                                     )
                                 },
                                 label = {

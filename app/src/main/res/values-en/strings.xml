@@ -95,6 +95,7 @@
 
     <!-- Budgets -->
     <string name="budgets_title">Budgets</string>
+    <string name="budgets_general_title">Overall monthly budget</string>
     <string name="budgets_new">New budget</string>
     <string name="budgets_edit">Edit budget</string>
     <string name="budgets_current_month">Current month</string>
@@ -122,6 +123,7 @@
     <string name="budgets_card_spent">Spent: %1$s</string>
     <string name="budgets_card_available">Available: %1$s</string>
     <string name="budgets_card_excess">Over budget: %1$s</string>
+    <string name="budgets_progress_description">Budget progress: %1$d percent</string>
     <string name="budgets_alert_80">Alert: 80% of budget reached</string>
     <string name="budgets_alert_90">Critical alert: 90% of budget reached</string>
     <string name="budgets_alert_100">Budget exceeded (100%+)</string>
@@ -149,6 +151,9 @@
     <string name="chart_empty_expenses">No expenses recorded in this period.</string>
     <string name="chart_empty_bar">Add income or expenses to view the monthly comparison.</string>
     <string name="chart_empty_line">No expenses recorded yet to display the trend.</string>
+    <string name="chart_donut_content_description">Expense donut chart totaling %1$s across %2$d categories</string>
+    <string name="chart_bar_content_description">Bar chart comparing income and expenses across %1$d periods</string>
+    <string name="chart_line_content_description">Expense trend chart across %1$d periods</string>
 
     <!-- Categories -->
     <string name="categories_title">Categories</string>
@@ -164,6 +169,7 @@
     <string name="categories_name_label">Name</string>
     <string name="categories_color_label">Color</string>
     <string name="categories_icon_label">Icon</string>
+    <string name="categories_color_option">Color %1$s</string>
     <string name="categories_lock_default">Default categories keep their type.</string>
     <string name="categories_lock_in_use">Cannot change type because it has %1$d associated transactions.</string>
     <string name="categories_delete_simple_message">Do you want to delete the custom category \"%1$s\"? It has no associated transactions.</string>
@@ -172,6 +178,41 @@
     <string name="categories_in_use_message_many">\"%1$s\" has %2$d associated transactions. To delete it, choose a category of the same type to reassign them to first:</string>
     <string name="categories_no_reassign_targets">No other category of the same type is available to reassign these transactions.</string>
     <string name="categories_reassign_and_delete">Reassign &amp; delete</string>
+
+    <!-- Icon & color labels -->
+    <string name="icon_restaurant">Food</string>
+    <string name="icon_coffee">Coffee</string>
+    <string name="icon_transport">Transport</string>
+    <string name="icon_home">Housing</string>
+    <string name="icon_entertainment">Entertainment</string>
+    <string name="icon_health">Health</string>
+    <string name="icon_education">Education</string>
+    <string name="icon_shopping">Shopping</string>
+    <string name="icon_utilities">Utilities</string>
+    <string name="icon_internet">Internet</string>
+    <string name="icon_salary">Salary</string>
+    <string name="icon_freelance">Freelance</string>
+    <string name="icon_investments">Investments</string>
+    <string name="icon_business">Business</string>
+    <string name="icon_savings">Savings</string>
+    <string name="icon_money">Money</string>
+    <string name="icon_gifts">Gifts</string>
+    <string name="icon_fitness">Fitness</string>
+    <string name="icon_travel">Travel</string>
+    <string name="icon_pets">Pets</string>
+    <string name="icon_other">Other</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_green">Green</string>
+    <string name="color_emerald">Emerald</string>
+    <string name="color_sky">Sky blue</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_slate">Slate</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

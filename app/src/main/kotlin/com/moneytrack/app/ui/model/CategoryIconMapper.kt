@@ -1,5 +1,6 @@
 package com.moneytrack.app.ui.model
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.AttachMoney
@@ -23,52 +24,61 @@ import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.moneytrack.app.R
 
 data class CategoryIconOption(
     val key: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    @param:StringRes val labelRes: Int
+)
+
+data class CategoryColorOption(
+    val hex: Long,
+    @param:StringRes val labelRes: Int
 )
 
 object CategoryIconMapper {
     val availableIcons: List<CategoryIconOption> = listOf(
-        CategoryIconOption("restaurant", "Alimentación", Icons.Outlined.Restaurant),
-        CategoryIconOption("local_cafe", "Café", Icons.Outlined.LocalCafe),
-        CategoryIconOption("directions_car", "Transporte", Icons.Outlined.DirectionsCar),
-        CategoryIconOption("home", "Vivienda", Icons.Outlined.Home),
-        CategoryIconOption("movie", "Entretenimiento", Icons.Outlined.Movie),
-        CategoryIconOption("medical_services", "Salud", Icons.Outlined.MedicalServices),
-        CategoryIconOption("school", "Educación", Icons.Outlined.School),
-        CategoryIconOption("shopping_bag", "Compras", Icons.Outlined.ShoppingBag),
-        CategoryIconOption("bolt", "Servicios", Icons.Outlined.Bolt),
-        CategoryIconOption("wifi", "Internet", Icons.Outlined.Wifi),
-        CategoryIconOption("payments", "Salario", Icons.Outlined.Payments),
-        CategoryIconOption("laptop_mac", "Freelance", Icons.Outlined.LaptopMac),
-        CategoryIconOption("trending_up", "Inversiones", Icons.AutoMirrored.Outlined.TrendingUp),
-        CategoryIconOption("storefront", "Negocios", Icons.Outlined.Storefront),
-        CategoryIconOption("savings", "Ahorros", Icons.Outlined.Savings),
-        CategoryIconOption("attach_money", "Dinero", Icons.Outlined.AttachMoney),
-        CategoryIconOption("card_giftcard", "Regalos", Icons.Outlined.CardGiftcard),
-        CategoryIconOption("fitness_center", "Deporte", Icons.Outlined.FitnessCenter),
-        CategoryIconOption("flight", "Viajes", Icons.Outlined.Flight),
-        CategoryIconOption("pets", "Mascotas", Icons.Outlined.Pets),
-        CategoryIconOption("category", "Otros", Icons.Outlined.Category)
+        CategoryIconOption("restaurant", "Alimentación", Icons.Outlined.Restaurant, R.string.icon_restaurant),
+        CategoryIconOption("local_cafe", "Café", Icons.Outlined.LocalCafe, R.string.icon_coffee),
+        CategoryIconOption("directions_car", "Transporte", Icons.Outlined.DirectionsCar, R.string.icon_transport),
+        CategoryIconOption("home", "Vivienda", Icons.Outlined.Home, R.string.icon_home),
+        CategoryIconOption("movie", "Entretenimiento", Icons.Outlined.Movie, R.string.icon_entertainment),
+        CategoryIconOption("medical_services", "Salud", Icons.Outlined.MedicalServices, R.string.icon_health),
+        CategoryIconOption("school", "Educación", Icons.Outlined.School, R.string.icon_education),
+        CategoryIconOption("shopping_bag", "Compras", Icons.Outlined.ShoppingBag, R.string.icon_shopping),
+        CategoryIconOption("bolt", "Servicios", Icons.Outlined.Bolt, R.string.icon_utilities),
+        CategoryIconOption("wifi", "Internet", Icons.Outlined.Wifi, R.string.icon_internet),
+        CategoryIconOption("payments", "Salario", Icons.Outlined.Payments, R.string.icon_salary),
+        CategoryIconOption("laptop_mac", "Freelance", Icons.Outlined.LaptopMac, R.string.icon_freelance),
+        CategoryIconOption("trending_up", "Inversiones", Icons.AutoMirrored.Outlined.TrendingUp, R.string.icon_investments),
+        CategoryIconOption("storefront", "Negocios", Icons.Outlined.Storefront, R.string.icon_business),
+        CategoryIconOption("savings", "Ahorros", Icons.Outlined.Savings, R.string.icon_savings),
+        CategoryIconOption("attach_money", "Dinero", Icons.Outlined.AttachMoney, R.string.icon_money),
+        CategoryIconOption("card_giftcard", "Regalos", Icons.Outlined.CardGiftcard, R.string.icon_gifts),
+        CategoryIconOption("fitness_center", "Deporte", Icons.Outlined.FitnessCenter, R.string.icon_fitness),
+        CategoryIconOption("flight", "Viajes", Icons.Outlined.Flight, R.string.icon_travel),
+        CategoryIconOption("pets", "Mascotas", Icons.Outlined.Pets, R.string.icon_pets),
+        CategoryIconOption("category", "Otros", Icons.Outlined.Category, R.string.icon_other)
     )
 
-    val availableColorHexes: List<Long> = listOf(
-        0xFF0F766E,
-        0xFF16A34A,
-        0xFF059669,
-        0xFF0284C7,
-        0xFF2563EB,
-        0xFF4F46E5,
-        0xFF7C3AED,
-        0xFFDB2777,
-        0xFFDC2626,
-        0xFFEA580C,
-        0xFFD97706,
-        0xFF475569
+    val availableColorOptions: List<CategoryColorOption> = listOf(
+        CategoryColorOption(0xFF0F766E, R.string.color_teal),
+        CategoryColorOption(0xFF16A34A, R.string.color_green),
+        CategoryColorOption(0xFF059669, R.string.color_emerald),
+        CategoryColorOption(0xFF0284C7, R.string.color_sky),
+        CategoryColorOption(0xFF2563EB, R.string.color_blue),
+        CategoryColorOption(0xFF4F46E5, R.string.color_indigo),
+        CategoryColorOption(0xFF7C3AED, R.string.color_purple),
+        CategoryColorOption(0xFFDB2777, R.string.color_pink),
+        CategoryColorOption(0xFFDC2626, R.string.color_red),
+        CategoryColorOption(0xFFEA580C, R.string.color_orange),
+        CategoryColorOption(0xFFD97706, R.string.color_amber),
+        CategoryColorOption(0xFF475569, R.string.color_slate)
     )
+
+    val availableColorHexes: List<Long> = availableColorOptions.map { it.hex }
 
     fun iconForKey(key: String): ImageVector {
         return availableIcons.firstOrNull { it.key == key }?.icon ?: Icons.Outlined.Category
