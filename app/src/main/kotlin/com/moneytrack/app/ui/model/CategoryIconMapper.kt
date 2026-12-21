@@ -80,7 +80,9 @@ object CategoryIconMapper {
 
     val availableColorHexes: List<Long> = availableColorOptions.map { it.hex }
 
+    private val iconsByKey: Map<String, ImageVector> = availableIcons.associate { it.key to it.icon }
+
     fun iconForKey(key: String): ImageVector {
-        return availableIcons.firstOrNull { it.key == key }?.icon ?: Icons.Outlined.Category
+        return iconsByKey[key] ?: Icons.Outlined.Category
     }
 }

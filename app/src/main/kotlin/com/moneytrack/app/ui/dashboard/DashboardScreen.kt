@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -240,6 +241,7 @@ internal fun DashboardContent(
         if (uiState.activeBudgetAlertsCount > 0) {
             item(key = "budget_alerts", contentType = "alert") {
                 Surface(
+                    modifier = Modifier.semantics(mergeDescendants = true) {},
                     shape = MaterialTheme.shapes.medium,
                     color = financeColors.warningContainer,
                     border = BorderStroke(1.dp, financeColors.warning.copy(alpha = 0.45f))
@@ -379,7 +381,12 @@ private fun TotalBalanceHeroCard(
         MaterialTheme.colorScheme.onPrimary
     }
 
+    val heroBrush = remember(gradientStart, gradientEnd) {
+        Brush.linearGradient(colors = listOf(gradientStart, gradientEnd))
+    }
+
     Card(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp),
@@ -392,11 +399,7 @@ private fun TotalBalanceHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(gradientStart, gradientEnd)
-                    )
-                )
+                .background(brush = heroBrush)
                 .padding(20.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

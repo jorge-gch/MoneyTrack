@@ -1,7 +1,6 @@
 package com.moneytrack.app.ui.transactions
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -218,6 +220,8 @@ internal fun TransactionsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
         ) {
             Column(
                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
@@ -497,15 +501,16 @@ internal fun TransactionsContent(
                             state = dismissState,
                             enableDismissFromStartToEnd = false,
                             backgroundContent = {
+                                val isSwipingToDelete = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
                                 val bgColor by animateColorAsState(
-                                    targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                    targetValue = if (isSwipingToDelete) {
                                         financeColors.expense
                                     } else {
                                         financeColors.expenseContainer
                                     },
                                     label = "swipeDeleteBg"
                                 )
-                                val iconTint = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                val iconTint = if (isSwipingToDelete) {
                                     financeColors.onExpense
                                 } else {
                                     financeColors.onExpenseContainer
@@ -514,13 +519,13 @@ internal fun TransactionsContent(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(MaterialTheme.shapes.medium)
-                                        .background(bgColor)
+                                        .drawBehind { drawRect(bgColor) }
                                         .padding(horizontal = 20.dp),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = stringResource(R.string.transactions_delete_title),
+                                        contentDescription = null,
                                         tint = iconTint
                                     )
                                 }
@@ -554,7 +559,10 @@ private fun FilteredTransactionsSummaryCard(
 ) {
     val financeColors = MoneyTrackTheme.financeColors
 
-    MoneyTrackCard(shape = MaterialTheme.shapes.medium) {
+    MoneyTrackCard(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.medium
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

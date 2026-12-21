@@ -68,6 +68,7 @@
     <string name="transactions_empty_filtered_subtitle">No hay movimientos que coincidan con los filtros activos.</string>
     <string name="transactions_empty_subtitle">Registra tu primer ingreso o gasto para empezar a llevar el control.</string>
     <string name="transactions_delete_title">Eliminar transacción</string>
+    <string name="transactions_delete_item_cd">Eliminar transacción %1$s</string>
     <string name="transactions_delete_message">¿Deseas eliminar \"%1$s\" por %2$s? Tus totales se actualizarán automáticamente.</string>
     <string name="transactions_has_note">Tiene nota</string>
     <string name="sort_date_desc">Más recientes</string>
@@ -90,6 +91,7 @@
     <string name="tx_note_label">Nota (opcional)</string>
     <string name="tx_note_placeholder">Detalles adicionales del movimiento…</string>
     <string name="tx_save_changes">Guardar cambios</string>
+    <string name="tx_saving">Guardando…</string>
     <string name="tx_register">Registrar transacción</string>
     <string name="tx_delete_confirm_message">¿Deseas eliminar esta transacción? Esta acción actualizará tus totales.</string>
 
@@ -118,6 +120,7 @@
     <string name="budgets_existing_slot_hint">Ya existe un presupuesto para esta selección en %1$s; al guardar se actualizará su límite.</string>
     <string name="budgets_limit_label">Límite mensual (%1$s)</string>
     <string name="budgets_delete_title">Eliminar presupuesto</string>
+    <string name="budgets_delete_item_cd">Eliminar presupuesto %1$s</string>
     <string name="budgets_delete_message">¿Deseas eliminar \"%1$s\" de %2$s? Tus transacciones registradas no se verán afectadas.</string>
     <string name="budgets_card_limit">Límite: %1$s</string>
     <string name="budgets_card_spent">Gastado: %1$s</string>
@@ -159,7 +162,9 @@
     <string name="categories_title">Categorías</string>
     <string name="categories_new">Nueva categoría</string>
     <string name="categories_edit">Editar categoría</string>
+    <string name="categories_edit_item_cd">Editar categoría %1$s</string>
     <string name="categories_delete">Eliminar categoría</string>
+    <string name="categories_delete_item_cd">Eliminar categoría %1$s</string>
     <string name="categories_default_badge">Predeterminada</string>
     <string name="categories_custom_badge">Personalizada</string>
     <string name="categories_no_movements">Sin movimientos</string>

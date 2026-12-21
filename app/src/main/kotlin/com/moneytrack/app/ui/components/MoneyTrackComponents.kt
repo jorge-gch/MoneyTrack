@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -332,12 +333,17 @@ fun TransactionItemCard(
     val amountColor = if (isIncome) financeColors.income else financeColors.expense
     val signedAmount = if (isIncome) transaction.amount else -transaction.amount
     val cardShape = MaterialTheme.shapes.medium
+    val editLabel = stringResource(R.string.tx_edit_title)
 
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = editLabel,
+                onClick = onClick
+            ),
         shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -417,7 +423,10 @@ fun TransactionItemCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.transactions_delete_title),
+                        contentDescription = stringResource(
+                            R.string.transactions_delete_item_cd,
+                            transaction.description
+                        ),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -480,13 +489,19 @@ fun BudgetProgressCard(
         R.string.budgets_progress_description,
         budget.percentageInt
     )
+    val budgetTitle = budget.localizedTitle()
+    val editLabel = stringResource(R.string.budgets_edit)
     val cardShape = MaterialTheme.shapes.large
 
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = editLabel,
+                onClick = onClick
+            ),
         shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -525,7 +540,7 @@ fun BudgetProgressCard(
                     }
                     Column {
                         Text(
-                            text = budget.localizedTitle(),
+                            text = budgetTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -564,7 +579,10 @@ fun BudgetProgressCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = stringResource(R.string.budgets_delete_title),
+                                contentDescription = stringResource(
+                                    R.string.budgets_delete_item_cd,
+                                    budgetTitle
+                                ),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )

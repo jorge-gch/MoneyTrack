@@ -8,6 +8,7 @@ import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.Category
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import com.moneytrack.app.ui.model.CategoryIconMapper
 import com.moneytrack.app.ui.model.CategoryUiModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,17 +65,14 @@ data class CategoriesUiState(
     val isProcessing: Boolean = false,
     val statusMessage: String? = null
 ) {
-    val visibleCategories: List<CategoryUiModel>
-        get() = categories.filter { it.type == selectedTab }
+    val visibleCategories: List<CategoryUiModel> = categories.filter { it.type == selectedTab }
 
-    val expenseCount: Int
-        get() = categories.count { it.type == TransactionType.EXPENSE }
+    val expenseCount: Int = categories.count { it.type == TransactionType.EXPENSE }
 
-    val incomeCount: Int
-        get() = categories.count { it.type == TransactionType.INCOME }
+    val incomeCount: Int = categories.count { it.type == TransactionType.INCOME }
 
-    val canEditType: Boolean
-        get() = editingCategory == null || (!editingCategory.isDefault && editingAssociatedCount == 0)
+    val canEditType: Boolean =
+        editingCategory == null || (!editingCategory.isDefault && editingAssociatedCount == 0)
 }
 
 class CategoriesViewModel(
@@ -87,7 +85,7 @@ class CategoriesViewModel(
 
     init {
         viewModelScope.launch {
-            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
+            runCatchingCancellable { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
@@ -214,7 +212,7 @@ class CategoriesViewModel(
                 colorHex = state.draftColorHex,
                 isDefault = editing?.isDefault ?: false
             )
-            runCatching {
+            runCatchingCancellable {
                 categoryRepository.saveCategory(category)
             }.onSuccess {
                 draftState.update {
@@ -247,7 +245,7 @@ class CategoriesViewModel(
         }
 
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 val associatedCount = categoryRepository.getAssociatedTransactionCount(category.id)
                 if (associatedCount <= 0) {
                     DeleteCategoryPrompt.ConfirmSimple(category)
@@ -285,7 +283,7 @@ class CategoriesViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 when (prompt) {
                     is DeleteCategoryPrompt.ConfirmSimple -> {
                         val deleted = categoryRepository.deleteCategory(prompt.category.id)

@@ -9,6 +9,7 @@ import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.domain.util.AmountInputSanitizer
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import com.moneytrack.app.ui.model.BudgetAlertLevel
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.CategoryUiModel
@@ -67,26 +68,20 @@ data class BudgetsUiState(
             return selectedMonth == now.monthValue && selectedYear == now.year
         }
 
-    val generalBudget: BudgetUiModel?
-        get() = budgets.firstOrNull { it.isGeneral }
+    val generalBudget: BudgetUiModel? = budgets.firstOrNull { it.isGeneral }
 
-    val categoryBudgets: List<BudgetUiModel>
-        get() = budgets.filterNot { it.isGeneral }
+    val categoryBudgets: List<BudgetUiModel> = budgets.filterNot { it.isGeneral }
 
-    val warning80Count: Int
-        get() = budgets.count { it.alertLevel == BudgetAlertLevel.WARNING_80 }
+    val warning80Count: Int = budgets.count { it.alertLevel == BudgetAlertLevel.WARNING_80 }
 
-    val alert90Count: Int
-        get() = budgets.count { it.alertLevel == BudgetAlertLevel.ALERT_90 }
+    val alert90Count: Int = budgets.count { it.alertLevel == BudgetAlertLevel.ALERT_90 }
 
-    val exceededCount: Int
-        get() = budgets.count { it.alertLevel == BudgetAlertLevel.EXCEEDED_100 }
+    val exceededCount: Int = budgets.count { it.alertLevel == BudgetAlertLevel.EXCEEDED_100 }
 
-    val hasAnyAlert: Boolean
-        get() = (warning80Count + alert90Count + exceededCount) > 0
+    val hasAnyAlert: Boolean = (warning80Count + alert90Count + exceededCount) > 0
 
-    val willUpdateExistingSlot: Boolean
-        get() = editingBudget == null && budgets.any { it.category?.id == draftCategoryId }
+    val willUpdateExistingSlot: Boolean =
+        editingBudget == null && budgets.any { it.category?.id == draftCategoryId }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -94,14 +89,15 @@ class BudgetsViewModel(
     private val budgetRepository: BudgetRepository,
     transactionRepository: TransactionRepository,
     categoryRepository: CategoryRepository,
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val currentDateProvider: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
     private val draftState = MutableStateFlow(BudgetsDraftState())
 
     init {
         viewModelScope.launch {
-            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
+            runCatchingCancellable { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
@@ -182,7 +178,7 @@ class BudgetsViewModel(
     }
 
     fun goToCurrentMonth() {
-        val now = LocalDate.now()
+        val now = currentDateProvider()
         draftState.update { it.copy(selectedMonth = now.monthValue, selectedYear = now.year) }
     }
 
@@ -274,7 +270,7 @@ class BudgetsViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 budgetRepository.saveBudget(
                     id = editing?.id ?: 0L,
                     categoryId = targetCategoryId,
@@ -324,7 +320,7 @@ class BudgetsViewModel(
 
         draftState.update { it.copy(isProcessing = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 budgetRepository.deleteBudget(budget.id)
             }.onSuccess {
                 draftState.update {

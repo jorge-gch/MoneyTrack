@@ -294,7 +294,10 @@ internal fun CategoriesContent(
                             IconButton(onClick = { onOpenEdit(category) }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = stringResource(R.string.categories_edit),
+                                    contentDescription = stringResource(
+                                        R.string.categories_edit_item_cd,
+                                        category.name
+                                    ),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -303,7 +306,10 @@ internal fun CategoriesContent(
                                 IconButton(onClick = { onRequestDelete(category) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = stringResource(R.string.categories_delete),
+                                        contentDescription = stringResource(
+                                            R.string.categories_delete_item_cd,
+                                            category.name
+                                        ),
                                         tint = financeColors.expense
                                     )
                                 }

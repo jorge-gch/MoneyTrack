@@ -68,6 +68,7 @@
     <string name="transactions_empty_filtered_subtitle">No transactions match the active filters.</string>
     <string name="transactions_empty_subtitle">Add your first income or expense to start tracking your finances.</string>
     <string name="transactions_delete_title">Delete transaction</string>
+    <string name="transactions_delete_item_cd">Delete transaction %1$s</string>
     <string name="transactions_delete_message">Do you want to delete \"%1$s\" for %2$s? Your totals will update automatically.</string>
     <string name="transactions_has_note">Has note</string>
     <string name="sort_date_desc">Newest first</string>
@@ -90,6 +91,7 @@
     <string name="tx_note_label">Note (optional)</string>
     <string name="tx_note_placeholder">Additional transaction details…</string>
     <string name="tx_save_changes">Save changes</string>
+    <string name="tx_saving">Saving…</string>
     <string name="tx_register">Add transaction</string>
     <string name="tx_delete_confirm_message">Do you want to delete this transaction? This will update your totals.</string>
 
@@ -118,6 +120,7 @@
     <string name="budgets_existing_slot_hint">A budget already exists for this selection in %1$s; saving will update its limit.</string>
     <string name="budgets_limit_label">Monthly limit (%1$s)</string>
     <string name="budgets_delete_title">Delete budget</string>
+    <string name="budgets_delete_item_cd">Delete budget %1$s</string>
     <string name="budgets_delete_message">Do you want to delete \"%1$s\" for %2$s? Your recorded transactions will not be affected.</string>
     <string name="budgets_card_limit">Limit: %1$s</string>
     <string name="budgets_card_spent">Spent: %1$s</string>
@@ -159,7 +162,9 @@
     <string name="categories_title">Categories</string>
     <string name="categories_new">New category</string>
     <string name="categories_edit">Edit category</string>
+    <string name="categories_edit_item_cd">Edit category %1$s</string>
     <string name="categories_delete">Delete category</string>
+    <string name="categories_delete_item_cd">Delete category %1$s</string>
     <string name="categories_default_badge">Default</string>
     <string name="categories_custom_badge">Custom</string>
     <string name="categories_no_movements">No transactions</string>

@@ -8,6 +8,7 @@ import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
 import com.moneytrack.app.domain.util.AmountInputSanitizer
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +70,7 @@ class AddEditTransactionViewModel(
 
     init {
         viewModelScope.launch {
-            categoryRepository.ensureDefaultCategoriesSeeded()
+            runCatchingCancellable { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
@@ -122,7 +123,7 @@ class AddEditTransactionViewModel(
                 transactionId = transactionId
             )
             viewModelScope.launch {
-                val existing = runCatching { transactionRepository.getById(transactionId) }.getOrNull()
+                val existing = runCatchingCancellable { transactionRepository.getById(transactionId) }.getOrNull()
                 if (existing != null) {
                     draft.value = TransactionFormDraft(
                         isLoading = false,
@@ -239,7 +240,7 @@ class AddEditTransactionViewModel(
 
         draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 transactionRepository.insertTransaction(
                     id = currentUi.transactionId ?: 0L,
                     description = trimmedDescription,
@@ -268,7 +269,7 @@ class AddEditTransactionViewModel(
         if (!currentUi.isEditMode || currentUi.isSaving) return
         draft.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 transactionRepository.deleteTransaction(id)
             }.onSuccess {
                 draft.update { it.copy(isSaving = false, savedSuccess = true) }

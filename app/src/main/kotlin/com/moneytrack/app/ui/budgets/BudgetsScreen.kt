@@ -48,7 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -233,7 +235,12 @@ internal fun BudgetsContent(
                                     contentDescription = stringResource(R.string.budgets_previous_month)
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                modifier = Modifier.semantics(mergeDescendants = true) {
+                                    liveRegion = LiveRegionMode.Polite
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Text(
                                     text = uiState.periodLabel,
                                     style = MaterialTheme.typography.titleMedium,
@@ -270,7 +277,7 @@ internal fun BudgetsContent(
             }
 
             if (uiState.generalBudget != null) {
-                val general = uiState.generalBudget!!
+                val general = uiState.generalBudget
                 item(key = "general_budget_${general.id}", contentType = "budget") {
                     BudgetProgressCard(
                         budget = general,
@@ -367,6 +374,7 @@ private fun BudgetAlertsSummaryCard(
     }
 
     Card(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, borderAccent.copy(alpha = 0.5f))

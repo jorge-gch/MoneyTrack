@@ -9,6 +9,7 @@ import com.moneytrack.app.data.preferences.PreferencesRepository
 import com.moneytrack.app.domain.model.AppLanguage
 import com.moneytrack.app.domain.model.CurrencyCode
 import com.moneytrack.app.domain.model.ThemeMode
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +66,7 @@ class SettingsViewModel(
 
     fun selectCurrency(currency: CurrencyCode) {
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 preferencesRepository.setCurrency(currency)
             }.onSuccess {
                 draftState.update {
@@ -87,7 +88,7 @@ class SettingsViewModel(
 
     fun selectThemeMode(themeMode: ThemeMode) {
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 preferencesRepository.setThemeMode(themeMode)
             }.onFailure {
                 draftState.update {
@@ -99,7 +100,7 @@ class SettingsViewModel(
 
     fun selectLanguage(language: AppLanguage) {
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 preferencesRepository.setLanguage(language)
             }.onFailure {
                 draftState.update {
@@ -122,7 +123,7 @@ class SettingsViewModel(
         if (draftState.value.isClearingData) return
         draftState.update { it.copy(isClearingData = true) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 clearAllUserDataAction()
             }.onSuccess {
                 draftState.update {

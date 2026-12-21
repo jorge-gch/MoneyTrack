@@ -3,7 +3,6 @@ package com.moneytrack.app.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +22,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -77,7 +78,7 @@ fun ExpenseDonutChart(
     }
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val sweepAnimation = remember { Animatable(0f) }
-    var hasAnimated by remember { mutableStateOf(false) }
+    var hasAnimated by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(slices.isNotEmpty()) {
         if (slices.isNotEmpty() && !hasAnimated) {
@@ -111,49 +112,58 @@ fun ExpenseDonutChart(
                 .height(190.dp)
                 .semantics(mergeDescendants = true) {
                     contentDescription = chartDescription
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(modifier = Modifier.size(168.dp)) {
-                val strokeWidth = 28.dp.toPx()
-                val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-
-                if (slices.isEmpty() || totalAmount <= 0.0) {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth)
+                }
+                .drawWithCache {
+                    val strokeWidth = 28.dp.toPx()
+                    val diameter = 168.dp.toPx().coerceAtMost(size.minDimension)
+                    val arcDiameter = (diameter - strokeWidth).coerceAtLeast(0f)
+                    val arcSize = Size(arcDiameter, arcDiameter)
+                    val topLeft = Offset(
+                        x = (size.width - arcDiameter) / 2f,
+                        y = (size.height - arcDiameter) / 2f
                     )
-                } else {
-                    var startAngle = -90f
-                    val gapDegrees = if (slices.size > 1) 2.5f else 0f
-                    val animFactor = sweepAnimation.value
-                    slices.forEachIndexed { index, slice ->
-                        val ratio = (slice.amount / totalAmount).toFloat()
-                        val rawSweep = ratio * 360f * animFactor
-                        val effectiveGap = if (rawSweep > gapDegrees * 2f) gapDegrees else 0f
-                        val sweep = (rawSweep - effectiveGap).coerceAtLeast(0f)
-                        if (sweep > 0.2f) {
+                    val emptyStroke = Stroke(width = strokeWidth)
+                    val sliceStroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+
+                    onDrawBehind {
+                        if (slices.isEmpty() || totalAmount <= 0.0) {
                             drawArc(
-                                color = sliceColors[index],
-                                startAngle = startAngle,
-                                sweepAngle = sweep,
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
                                 useCenter = false,
                                 topLeft = topLeft,
                                 size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                style = emptyStroke
                             )
+                        } else {
+                            var startAngle = -90f
+                            val gapDegrees = if (slices.size > 1) 2.5f else 0f
+                            val animFactor = sweepAnimation.value
+                            for (index in slices.indices) {
+                                val slice = slices[index]
+                                val ratio = (slice.amount / totalAmount).toFloat()
+                                val rawSweep = ratio * 360f * animFactor
+                                val effectiveGap = if (rawSweep > gapDegrees * 2f) gapDegrees else 0f
+                                val sweep = (rawSweep - effectiveGap).coerceAtLeast(0f)
+                                if (sweep > 0.2f) {
+                                    drawArc(
+                                        color = sliceColors[index],
+                                        startAngle = startAngle,
+                                        sweepAngle = sweep,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = sliceStroke
+                                    )
+                                }
+                                startAngle += rawSweep
+                            }
                         }
-                        startAngle += rawSweep
                     }
-                }
-            }
-
+                },
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = stringResource(R.string.chart_total_expenses),
@@ -180,7 +190,9 @@ fun ExpenseDonutChart(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 slices.forEachIndexed { index, slice ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {},
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {

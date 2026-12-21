@@ -128,6 +128,11 @@ object Formatters {
         return date.format(monthYearFormatter()).replaceFirstChar { it.titlecase(activeLocale) }
     }
 
+    fun formatWeekLabel(weekNumber: Int): String {
+        val prefix = if (activeLocale.language.equals("en", ignoreCase = true)) "Week" else "Sem"
+        return "$prefix $weekNumber"
+    }
+
     fun millisToLocalDate(millis: Long): LocalDate {
         return Instant.ofEpochMilli(millis)
             .atZone(ZoneId.systemDefault())

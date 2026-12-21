@@ -46,14 +46,15 @@ data class StatisticsUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(
     private val transactionRepository: TransactionRepository,
-    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val currentDateProvider: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(StatisticsPeriod.LAST_6_MONTHS)
 
     val uiState: StateFlow<StatisticsUiState> = selectedPeriod
         .flatMapLatest { period ->
-            val now = LocalDate.now()
+            val now = currentDateProvider()
             val currentYm = YearMonth.of(now.year, now.monthValue)
             val sourceFlow = observeTransactionsForPeriod(period, currentYm)
             sourceFlow.map { transactions ->
@@ -264,10 +265,9 @@ class StatisticsViewModel(
             }
         }
 
-        val labels = arrayOf("Sem 1", "Sem 2", "Sem 3", "Sem 4")
         return List(4) { index ->
             MonthlyComparisonPoint(
-                label = labels[index],
+                label = Formatters.formatWeekLabel(index + 1),
                 income = weekIncomes[index],
                 expense = weekExpenses[index]
             )

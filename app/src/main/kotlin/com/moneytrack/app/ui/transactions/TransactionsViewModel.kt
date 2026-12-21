@@ -1,12 +1,12 @@
 package com.moneytrack.app.ui.transactions
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moneytrack.app.data.mapper.toUiModel
 import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import com.moneytrack.app.ui.model.CategoryUiModel
 import com.moneytrack.app.ui.model.Formatters
 import com.moneytrack.app.ui.model.TransactionUiModel
@@ -45,7 +45,12 @@ private data class TransactionFilterParams(
     val sortOption: TransactionSortOption = TransactionSortOption.DATE_DESC
 )
 
-@Immutable
+private data class MappedTransactionsSource(
+    val allTransactions: List<TransactionUiModel>,
+    val categories: List<CategoryUiModel>,
+    val availableMonthYears: List<Pair<Int, Int>>
+)
+
 data class TransactionsUiState(
     val isLoading: Boolean = false,
     val allTransactions: List<TransactionUiModel> = emptyList(),
@@ -88,19 +93,31 @@ class TransactionsViewModel(
 
     init {
         viewModelScope.launch {
-            categoryRepository.ensureDefaultCategoriesSeeded()
+            runCatchingCancellable { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
-    val uiState: StateFlow<TransactionsUiState> = combine(
+    private val mappedSourceFlow = combine(
         transactionRepository.observeAll(),
-        categoryRepository.observeAll(),
+        categoryRepository.observeAll()
+    ) { transactions, categories ->
+        val txUiModels = transactions.map { it.toUiModel() }
+        val categoryUiModels = categories.map { it.toUiModel() }
+        MappedTransactionsSource(
+            allTransactions = txUiModels,
+            categories = categoryUiModels,
+            availableMonthYears = buildAvailableMonthYears(txUiModels)
+        )
+    }
+
+    val uiState: StateFlow<TransactionsUiState> = combine(
+        mappedSourceFlow,
         filterParams,
         statusMessageFlow,
         lastDeletedTransactionFlow
-    ) { transactions, categories, params, statusMessage, lastDeleted ->
-        val txUiModels = transactions.map { it.toUiModel() }
-        val categoryUiModels = categories.map { it.toUiModel() }
+    ) { source, params, statusMessage, lastDeleted ->
+        val txUiModels = source.allTransactions
+        val categoryUiModels = source.categories
         val filterableCategories = when (params.typeFilter) {
             TransactionTypeFilter.ALL -> categoryUiModels
             TransactionTypeFilter.INCOME -> categoryUiModels.filter { it.type == TransactionType.INCOME }
@@ -111,6 +128,9 @@ class TransactionsViewModel(
             ?.takeIf { selectedId -> filterableCategories.any { it.id == selectedId } }
 
         val selectedDate: LocalDate? = params.selectedDateMillis?.let(Formatters::millisToLocalDate)
+        val needsDateCheck = selectedDate != null ||
+            params.selectedMonth != null ||
+            params.selectedYear != null
 
         val filtered = txUiModels.filter { tx ->
             val matchesQuery = params.searchQuery.isBlank() ||
@@ -126,12 +146,17 @@ class TransactionsViewModel(
 
             val matchesCategory = activeCategoryId == null || tx.category.id == activeCategoryId
 
-            val txDate = Formatters.millisToLocalDate(tx.dateMillis)
-            val matchesDate = selectedDate == null || txDate == selectedDate
-            val matchesMonthYear = (params.selectedMonth == null || txDate.monthValue == params.selectedMonth) &&
-                (params.selectedYear == null || txDate.year == params.selectedYear)
+            val matchesDateAndMonth = if (needsDateCheck) {
+                val txDate = Formatters.millisToLocalDate(tx.dateMillis)
+                val matchesDate = selectedDate == null || txDate == selectedDate
+                val matchesMonthYear = (params.selectedMonth == null || txDate.monthValue == params.selectedMonth) &&
+                    (params.selectedYear == null || txDate.year == params.selectedYear)
+                matchesDate && matchesMonthYear
+            } else {
+                true
+            }
 
-            matchesQuery && matchesType && matchesCategory && matchesDate && matchesMonthYear
+            matchesQuery && matchesType && matchesCategory && matchesDateAndMonth
         }
 
         val sorted = when (params.sortOption) {
@@ -155,9 +180,14 @@ class TransactionsViewModel(
             )
         }
 
-        val income = sorted.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-        val expense = sorted.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
-        val availableMonths = buildAvailableMonthYears(txUiModels)
+        var income = 0.0
+        var expense = 0.0
+        for (tx in sorted) {
+            when (tx.type) {
+                TransactionType.INCOME -> income += tx.amount
+                TransactionType.EXPENSE -> expense += tx.amount
+            }
+        }
 
         TransactionsUiState(
             isLoading = false,
@@ -165,7 +195,7 @@ class TransactionsViewModel(
             filteredTransactions = sorted,
             categories = categoryUiModels,
             filterableCategories = filterableCategories,
-            availableMonthYears = availableMonths,
+            availableMonthYears = source.availableMonthYears,
             searchQuery = params.searchQuery,
             typeFilter = params.typeFilter,
             selectedCategoryId = activeCategoryId,
@@ -241,7 +271,7 @@ class TransactionsViewModel(
     fun deleteTransaction(transactionId: Long) {
         val snapshot = uiState.value.allTransactions.firstOrNull { it.id == transactionId }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 transactionRepository.deleteTransaction(transactionId)
             }.onSuccess {
                 lastDeletedTransactionFlow.value = snapshot
@@ -257,7 +287,7 @@ class TransactionsViewModel(
         val toRestore = lastDeletedTransactionFlow.value ?: return
         lastDeletedTransactionFlow.value = null
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 transactionRepository.insertTransaction(
                     id = 0L,
                     description = toRestore.description,

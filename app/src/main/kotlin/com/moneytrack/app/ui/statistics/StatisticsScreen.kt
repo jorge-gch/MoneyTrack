@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +85,9 @@ internal fun StatisticsContent(
     val financeColors = MoneyTrackTheme.financeColors
     val isDark = MoneyTrackTheme.isDark
     val horizontalPad = Modifier.padding(horizontal = 16.dp)
+    val reversedMonthlySeries = remember(uiState.monthlySeries) {
+        uiState.monthlySeries.asReversed()
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -325,7 +329,10 @@ internal fun StatisticsContent(
                             val catColor = remember(slice.category.colorHex, isDark) {
                                 resolveCategoryColor(slice.category.colorHex, isDark)
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(
+                                modifier = Modifier.semantics(mergeDescendants = true) {},
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -365,7 +372,8 @@ internal fun StatisticsContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(7.dp)
-                                        .clip(RoundedCornerShape(999.dp)),
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clearAndSetSemantics {},
                                     color = catColor,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     strokeCap = StrokeCap.Round
@@ -393,14 +401,16 @@ internal fun StatisticsContent(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        uiState.monthlySeries.reversed().forEachIndexed { index, point ->
+                        reversedMonthlySeries.forEachIndexed { index, point ->
                             if (index > 0) {
                                 HorizontalDivider(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                 )
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics(mergeDescendants = true) {},
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

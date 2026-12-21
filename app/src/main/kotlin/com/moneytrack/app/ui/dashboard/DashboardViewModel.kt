@@ -9,6 +9,7 @@ import com.moneytrack.app.data.repository.CategoryRepository
 import com.moneytrack.app.data.repository.TransactionRepository
 import com.moneytrack.app.domain.model.Transaction
 import com.moneytrack.app.domain.model.TransactionType
+import com.moneytrack.app.domain.util.runCatchingCancellable
 import com.moneytrack.app.ui.model.BudgetAlertLevel
 import com.moneytrack.app.ui.model.BudgetUiModel
 import com.moneytrack.app.ui.model.CategoryExpenseSlice
@@ -59,7 +60,7 @@ class DashboardViewModel(
 
     init {
         viewModelScope.launch {
-            runCatching { categoryRepository.ensureDefaultCategoriesSeeded() }
+            runCatchingCancellable { categoryRepository.ensureDefaultCategoriesSeeded() }
         }
     }
 
