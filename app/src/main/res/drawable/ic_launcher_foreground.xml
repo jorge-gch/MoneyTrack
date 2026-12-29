@@ -4,32 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer emerald dark arc -->
+    <!-- MoneyTrack · Senda de Balance (safe zone 66dp, diameter 56dp) -->
     <path
-        android:pathData="M80.148,43.434 A28.2,28.2 0 1,1 64.566,27.852"
-        android:strokeWidth="6"
-        android:strokeColor="#065F46"
-        android:strokeLineCap="round" />
-    <!-- Accent dot in gap -->
+        android:fillColor="#0F766E"
+        android:pathData="M 28.68,65.96 L 41.14,53.50 A 12.25,12.25 0 0,1 49.80,49.92 L 58.20,49.92 A 4.08,4.08 0 0,0 61.09,48.72 L 74.68,35.13 A 28.00,28.00 0 0,0 28.68,65.96 Z" />
     <path
-        android:fillColor="#10B981"
-        android:pathData="M70.638,34.062 a3.3,3.3 0 1,0 6.6,0 a3.3,3.3 0 1,0 -6.6,0" />
-    <!-- Inner emerald circle -->
-    <path
-        android:fillColor="#10B981"
-        android:pathData="M31.8,54 a22.2,22.2 0 1,0 44.4,0 a22.2,22.2 0 1,0 -44.4,0" />
-    <!-- Upward trend line -->
-    <path
-        android:pathData="M42,63.6 L49.2,54 L54,57.6 L64.8,43.2"
-        android:strokeWidth="3.9"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Arrow head -->
-    <path
-        android:pathData="M58.5,44.1 L64.8,43.2 L65.7,49.5"
-        android:strokeWidth="3.9"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#042F2E"
+        android:pathData="M 33.32,72.87 L 46.91,59.28 A 4.08,4.08 0 0,1 49.80,58.08 L 58.20,58.08 A 12.25,12.25 0 0,0 66.86,54.50 L 79.32,42.04 A 28.00,28.00 0 0,1 33.32,72.87 Z" />
 </vector>
